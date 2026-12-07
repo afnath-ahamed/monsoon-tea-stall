@@ -1,5 +1,5 @@
-# Monsoon Tea Stall
+# Lantern Leaf Café
 
-A cozy game about growing a roadside tea stall in Sri Lanka’s hill country. Serve tea and short eats, get to know your regulars, and upgrade the stall as the rain falls.
+A cozy idle game about running a small café kiosk in Japan during autumn. Earn yen from sales, collect tips, and watch the kiosk change as you buy upgrades.
 
 Built with Python and Pygame. In development.
