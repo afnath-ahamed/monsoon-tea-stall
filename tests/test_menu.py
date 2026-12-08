@@ -7,6 +7,7 @@ import pygame
 
 from game import app
 from game.config import PROJECT_ROOT, load_theme
+from game.game_screen import PANEL_EDGE, panel_geometry
 from game.menu import Action, Menu, Screen
 from game.preferences import Preferences, load_preferences, save_preferences
 
@@ -94,8 +95,15 @@ class MenuTests(unittest.TestCase):
             frame = original_draw(application, size)
             if application.menu.screen is Screen.GAME:
                 image = pygame.image.load(settings.game_background).convert()
-                expected = app.fit_background(image, size)
-                self.assertEqual(pygame.image.tobytes(frame, "RGB"), pygame.image.tobytes(expected, "RGB"))
+                self.assertEqual(frame.get_at((0, 0)), app.fit_background(image, size).get_at((0, 0)))
+                panel, scale = panel_geometry(size)
+                self.assertEqual(frame.get_at(panel.midtop), pygame.Color(PANEL_EDGE))
+                shadow_edge = (panel.right + round(15 * scale) - 1, panel.centery)
+                self.assertEqual(frame.get_at(shadow_edge), pygame.Color(PANEL_EDGE))
+                border = max(1, round(6 * scale))
+                paper = app.fit_background(application.game_screen.leaf_pattern,
+                                           panel.inflate(-2 * border, -2 * border).size)
+                self.assertEqual(frame.get_at(panel.center), paper.get_at(paper.get_rect().center))
                 area, buttons = application.menu.layout(size, application.preferences.fullscreen)
                 click.pos = buttons[0][2].move(area.topleft).center
             return frame
