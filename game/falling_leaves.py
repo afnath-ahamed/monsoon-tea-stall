@@ -1,12 +1,15 @@
 """Time-based leaf animation in the café scene's logical coordinates."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import pi, sin
 from random import Random
 
 import pygame
 
 from .config import PROJECT_ROOT
+
+
+RED_LEAF = 0
 
 
 @dataclass(frozen=True)
@@ -25,6 +28,13 @@ class Leaf:
     phase: float
     tilt: float
     landing_angle: float
+    disappear_at: int | None = None
+
+    @property
+    def expires_at(self):
+        if self.disappear_at is not None:
+            return self.disappear_at
+        return self.born + self.fall_time + self.rest_time
 
     def pose(self, now, width):
         progress = min(1, (now - self.born) / self.fall_time)
@@ -42,8 +52,10 @@ class Leaf:
 
 
 class FallingLeaves:
-    def __init__(self, size, random=None):
+    def __init__(self, size, foreground, random=None):
         self.width, self.height = size
+        self.foreground = foreground
+        self.foreground_top = foreground.get_bounding_rects()[0].top
         self.random = Random() if random is None else random
         self.sprites = []
         for color in ("red", "orange"):
@@ -75,7 +87,7 @@ class FallingLeaves:
         self.expire(now)
 
     def expire(self, now):
-        self.leaves = [leaf for leaf in self.leaves if now < leaf.born + leaf.fall_time + leaf.rest_time]
+        self.leaves = [leaf for leaf in self.leaves if now < leaf.expires_at]
 
     def spawn(self, now):
         occupied = {leaf.lane for leaf in self.leaves}
@@ -88,7 +100,7 @@ class FallingLeaves:
             rng.shuffle(self.colors)
         lane = rng.choice(free)
         x = self.lanes[lane] + rng.uniform(-7, 7)
-        self.leaves.append(Leaf(
+        leaf = Leaf(
             sprite=self.colors.pop(),
             lane=lane,
             born=now,
@@ -103,12 +115,35 @@ class FallingLeaves:
             phase=rng.uniform(0, 2 * pi),
             tilt=rng.uniform(35, 70),
             landing_angle=rng.choice((-1, 1)) * rng.uniform(55, 105),
-        ))
+        )
+        if leaf.sprite == RED_LEAF:
+            leaf = replace(leaf, disappear_at=self.first_contact(leaf))
+        self.leaves.append(leaf)
+
+    def first_contact(self, leaf):
+        # Resolve contact on a fixed time grid so it does not depend on the
+        # render rate. Refine the final interval to the first touching millisecond.
+        for now in range(leaf.born, leaf.born + leaf.fall_time + 1, 8):
+            if self.touches_foreground(leaf, now):
+                return next(time for time in range(max(leaf.born, now - 7), now + 1)
+                            if self.touches_foreground(leaf, time))
+        return leaf.born + leaf.fall_time
+
+    def rotated_sprite(self, leaf, angle):
+        return pygame.transform.rotozoom(self.sprites[leaf.sprite], angle, leaf.size / 64)
+
+    def touches_foreground(self, leaf, now):
+        position, angle, _ = leaf.pose(now, self.width)
+        if position[1] + leaf.size < self.foreground_top:
+            return False
+        sprite = self.rotated_sprite(leaf, angle)
+        rect = sprite.get_rect(center=position)
+        return self.foreground.overlap(pygame.mask.from_surface(sprite), rect.topleft) is not None
 
     def draw(self, scene):
         for leaf in self.leaves:
             position, angle, opacity = leaf.pose(self.now, self.width)
-            sprite = pygame.transform.rotozoom(self.sprites[leaf.sprite], angle, leaf.size / 64)
+            sprite = self.rotated_sprite(leaf, angle)
             if opacity < 255:
                 sprite.set_alpha(opacity)
             scene.blit(sprite, sprite.get_rect(center=position))

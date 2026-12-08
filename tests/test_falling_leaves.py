@@ -4,7 +4,10 @@ from unittest.mock import patch
 
 import pygame
 
-from game.falling_leaves import FallingLeaves
+from game.app import fit_background
+from game.cafe_preview import foreground_mask
+from game.config import PROJECT_ROOT
+from game.falling_leaves import RED_LEAF, FallingLeaves
 
 
 class FallingLeavesTests(unittest.TestCase):
@@ -15,11 +18,14 @@ class FallingLeavesTests(unittest.TestCase):
         pygame.display.init()
         self.addCleanup(pygame.display.quit)
         pygame.display.set_mode((32, 32))
+        self.size = (543, 649)
+        backdrop = pygame.image.load(PROJECT_ROOT / "assets" / "cafe-scene-background.png")
+        self.foreground = foreground_mask(fit_background(backdrop, self.size))
 
     def test_spawn_sequence_and_motion_are_independent_of_frame_rate(self):
         final_states = []
         for fps in (30, 60, 120):
-            animation = FallingLeaves((543, 649), Random(42))
+            animation = FallingLeaves(self.size, self.foreground, Random(42))
             animation.start(250)
             for frame in range(18 * fps + 1):
                 animation.update(250 + round(1000 * frame / fps))
@@ -29,12 +35,22 @@ class FallingLeavesTests(unittest.TestCase):
         self.assertEqual(final_states[0], final_states[1])
         self.assertEqual(final_states[1], final_states[2])
 
-    def test_leaves_use_both_sprites_and_settle_before_fading(self):
-        animation = FallingLeaves((543, 649), Random(27))
+    def test_red_leaves_disappear_at_the_curve_and_orange_leaves_settle(self):
+        animation = FallingLeaves(self.size, self.foreground, Random(27))
         animation.start(0)
         animation.update(2300)
         self.assertEqual({leaf.sprite for leaf in animation.leaves}, {0, 1})
-        leaf = animation.leaves[0]
+        red = next(leaf for leaf in animation.leaves if leaf.sprite == RED_LEAF)
+        leaf = next(leaf for leaf in animation.leaves if leaf.sprite != RED_LEAF)
+        contact = red.disappear_at
+        self.assertLess(contact, red.born + red.fall_time)
+        self.assertFalse(animation.touches_foreground(red, contact - 1))
+        self.assertTrue(animation.touches_foreground(red, contact))
+        animation.update(contact - 1)
+        self.assertIn(red, animation.leaves)
+        animation.update(contact)
+        self.assertNotIn(red, animation.leaves)
+        self.assertIn(leaf, animation.leaves)
         landing = leaf.born + leaf.fall_time
         settled = leaf.pose(landing, animation.width)
         self.assertEqual(settled[0], (round(leaf.landing_x), round(leaf.landing_y)))
