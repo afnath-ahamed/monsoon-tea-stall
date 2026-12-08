@@ -9,11 +9,13 @@ from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile
 
-from .controls import Bindings, load_bindings
+from .controls import BINDINGS_VERSION, Bindings, load_bindings
 
 
 FRAME_RATES = (30, 60, 120)
 SCALES = (100, 115, 130)
+
+
 @dataclass(frozen=True)
 class Preferences:
     fullscreen: bool = False
@@ -23,6 +25,7 @@ class Preferences:
     text_scale: int = 100
     high_contrast: bool = False
     bindings: Bindings = Bindings()
+
 
 def preferences_path(game_id):
     if sys.platform == "win32":
@@ -62,7 +65,10 @@ def load_preferences(path, defaults):
         ui_scale=choice("ui_scale", SCALES),
         text_scale=choice("text_scale", SCALES),
         high_contrast=read_bool("high_contrast"),
-        bindings=load_bindings(values.get("bindings"), defaults.bindings),
+        bindings=load_bindings(
+            values.get("bindings"), defaults.bindings,
+            legacy=values.get("bindings_version", 1) == 1,
+        ),
     )
 
 
@@ -74,6 +80,7 @@ def save_preferences(path, preferences):
             temporary_path = Path(file.name)
             values = asdict(preferences)
             values["bindings"] = preferences.bindings.to_saved()
+            values["bindings_version"] = BINDINGS_VERSION
             json.dump(values, file, indent=2)
         temporary_path.replace(path)
     except OSError:
