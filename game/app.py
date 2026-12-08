@@ -1,11 +1,13 @@
-from contextlib import nullcontext
-from functools import partial
+from contextlib import ExitStack
+from dataclasses import dataclass, replace
+from math import ceil
 
 import pygame
 
 from .config import load_settings, load_theme
 from .menu import Action, Menu, Screen
-from .preferences import load_fullscreen, preferences_path, save_fullscreen
+from .preferences import Preferences, load_preferences, preferences_path, save_preferences
+from .settings_screen import Command, SettingsScreen
 
 
 def background_crop(source_rect, window_size):
@@ -25,79 +27,193 @@ def fit_background(image, window_size):
     return pygame.transform.smoothscale(image.subsurface(crop), window_size)
 
 
+WINDOW_PRESETS = ((640, 360), (800, 450), (960, 540), (1280, 720), (1600, 900), (1920, 1080))
+
+
+def fit_window_size(size, desktop):
+    # Reserve room for window chrome and the taskbar when offering a preset.
+    usable = (max(1, desktop[0] - 48), max(1, desktop[1] - 96))
+    scale = min(1, usable[0] / size[0], usable[1] / size[1])
+    return tuple(max(1, int(dimension * scale)) for dimension in size)
+
+
+def open_window(size, fullscreen):
+    return pygame.display.set_mode((0, 0), pygame.FULLSCREEN) if fullscreen else (
+        pygame.display.set_mode(size, pygame.RESIZABLE)
+    )
+
+
+@dataclass(frozen=True)
+class DisplayPreview:
+    preferences: Preferences
+    previous_size: tuple[int, int]
+    deadline: int
+
+
+class Application:
+    def __init__(self, settings, theme, path, resize_hook):
+        self.path = path
+        self.resize_hook = resize_hook
+        self.desktop = pygame.display.get_desktop_sizes()[0]
+        default_size = fit_window_size(settings.size, self.desktop)
+        self.defaults = Preferences(settings.fullscreen, default_size, settings.frame_rate)
+        loaded = load_preferences(path, self.defaults)
+        self.windowed_size = fit_window_size(loaded.window_size, self.desktop)
+        self.preferences = replace(loaded, window_size=self.windowed_size)
+        self.preview = None
+        self.settings_origin = Screen.TITLE
+        try:
+            open_window(self.windowed_size, self.preferences.fullscreen)
+        except pygame.error:
+            self.preferences = replace(self.preferences, fullscreen=False, window_size=default_size)
+            self.windowed_size = default_size
+            open_window(default_size, False)
+        pygame.display.set_caption(settings.title)
+        image = pygame.image.load(str(settings.background)).convert()
+        self.menu = Menu(settings.title, image, fit_background, theme)
+        self.menu.use_preferences(self.preferences)
+        sizes = {value for value in WINDOW_PRESETS if fit_window_size(value, self.desktop) == value}
+        sizes.update((self.windowed_size, default_size))
+        self.settings = SettingsScreen(theme, self.defaults, tuple(sorted(sizes)))
+        self.attach_resize_hook(self.preferences.fullscreen)
+
+    def attach_resize_hook(self, fullscreen):
+        if not fullscreen and pygame.display.get_driver() == "windows":
+            from .windows_resize import repaint_during_resize
+
+            hwnd = pygame.display.get_wm_info()["window"]
+            self.resize_hook.enter_context(repaint_during_resize(hwnd, self.draw_frame))
+
+    def set_display(self, size, fullscreen):
+        self.resize_hook.close()
+        open_window(size, fullscreen)
+        self.attach_resize_hook(fullscreen)
+
+    def commit(self, preferences):
+        self.preferences = preferences
+        self.menu.use_preferences(preferences)
+        save_preferences(self.path, preferences)
+
+    def apply(self, updated, now, reset=False):
+        current = self.preferences
+        mode_changed = updated.fullscreen != current.fullscreen
+        size_changed = updated.window_size != current.window_size
+        if not mode_changed and (updated.fullscreen or not (size_changed or reset)):
+            if updated.fullscreen and (size_changed or reset):
+                self.windowed_size = updated.window_size
+            if updated != current:
+                self.commit(updated)
+            return
+
+        previous = self.windowed_size if current.fullscreen else pygame.display.get_surface().get_size()
+        target = updated.window_size if size_changed or reset else previous
+        try:
+            self.set_display(target, updated.fullscreen)
+        except pygame.error:
+            self.set_display(previous, current.fullscreen)
+            self.settings.notice = "That display mode could not be applied."
+            return
+        self.windowed_size = target
+        if mode_changed:
+            self.preview = DisplayPreview(updated, previous, now + 10_000)
+            self.settings.open_dialog()
+        else:
+            self.commit(updated)
+
+    def resolve_preview(self, keep):
+        preview, self.preview = self.preview, None
+        if keep:
+            self.commit(preview.preferences)
+        else:
+            self.windowed_size = preview.previous_size
+            try:
+                self.set_display(self.windowed_size, self.preferences.fullscreen)
+                self.settings.notice = "Previous display settings restored."
+            except pygame.error:
+                self.windowed_size = self.defaults.window_size
+                self.set_display(self.windowed_size, False)
+                self.preferences = replace(self.preferences, fullscreen=False)
+                self.settings.notice = "The previous mode is unavailable. Using Windowed mode."
+
+    def tick_preview(self, now):
+        if self.preview is not None and now >= self.preview.deadline:
+            self.resolve_preview(keep=False)
+            return True
+        return False
+
+    def draw_frame(self, size):
+        if self.menu.screen is not Screen.SETTINGS:
+            return self.menu.draw(size, self.preferences.fullscreen)
+        frame = self.menu.background_frame(size)
+        seconds = None
+        preferences = self.preferences
+        if self.preview is not None:
+            seconds = max(0, ceil((self.preview.deadline - pygame.time.get_ticks()) / 1000))
+            preferences = self.preview.preferences
+        self.settings.draw(frame, preferences, seconds)
+        return frame
+
+    def open_settings(self):
+        self.settings_origin = self.menu.screen
+        self.settings.open()
+        self.menu.show(Screen.SETTINGS)
+
+    def handle(self, event, size, now):
+        if event.type == pygame.QUIT:
+            return False
+        if self.menu.screen is Screen.SETTINGS:
+            preferences = self.preview.preferences if self.preview else self.preferences
+            command = self.settings.handle(event, size, preferences, self.preview is not None)
+            if command is Command.BACK:
+                self.menu.show(self.settings_origin)
+            elif command in (Command.KEEP, Command.REVERT):
+                self.resolve_preview(keep=command is Command.KEEP)
+            elif command is Command.RESET_DISPLAY:
+                self.apply(self.settings.reset(self.preferences), now, reset=True)
+            elif isinstance(command, Preferences):
+                self.apply(command, now)
+            return True
+
+        action = self.menu.handle(event, size, self.preferences.fullscreen)
+        if action is Action.START:
+            self.menu.show(Screen.GAME)
+        elif action is Action.SETTINGS:
+            self.open_settings()
+        elif action is Action.BACK:
+            self.menu.show(Screen.TITLE)
+        return action is not Action.QUIT
+
+    def run(self):
+        clock = pygame.time.Clock()
+        redraw = True
+        last_seconds = None
+        while True:
+            now = pygame.time.get_ticks()
+            events = pygame.event.get()
+            timed_out = self.tick_preview(now)
+            redraw = timed_out or redraw
+            for event in events:
+                if timed_out and event.type != pygame.QUIT:
+                    continue
+                if not self.handle(event, pygame.display.get_surface().get_size(), now):
+                    return
+            screen = pygame.display.get_surface()
+            seconds = None if not self.preview else ceil((self.preview.deadline - now) / 1000)
+            if all(screen.get_size()) and (redraw or events or seconds != last_seconds):
+                screen.blit(self.draw_frame(screen.get_size()), (0, 0))
+                pygame.display.flip()
+                redraw = False
+                last_seconds = seconds
+            clock.tick(self.preferences.frame_rate)
+
+
 def main():
     settings = load_settings()
-    theme = load_theme()
-    choices = preferences_path(settings.game_id)
-    fullscreen = load_fullscreen(choices)
-    windowed_size = settings.size
     pygame.display.init()
     pygame.font.init()
     try:
-        fullscreen = open_window(windowed_size, fullscreen)
-        pygame.display.set_caption(settings.title)
-        image = pygame.image.load(str(settings.background)).convert()
-        menu = Menu(settings.title, image, fit_background, theme)
-        while True:
-            draw_frame = partial(menu.draw, fullscreen=fullscreen)
-            live_resize = nullcontext()
-            if not fullscreen and pygame.display.get_driver() == "windows":
-                from .windows_resize import repaint_during_resize
-
-                hwnd = pygame.display.get_wm_info()["window"]
-                live_resize = repaint_during_resize(hwnd, draw_frame)
-            with live_resize:
-                if run_window(menu, fullscreen, draw_frame) is Action.QUIT:
-                    break
-
-            if not fullscreen:
-                windowed_size = pygame.display.get_surface().get_size()
-            fullscreen = open_window(windowed_size, not fullscreen)
-            save_fullscreen(choices, fullscreen)
+        with ExitStack() as resize_hook:
+            application = Application(settings, load_theme(), preferences_path(settings.game_id), resize_hook)
+            application.run()
     finally:
         pygame.quit()
-
-
-def open_window(windowed_size, fullscreen):
-    if fullscreen:
-        try:
-            pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
-            return True
-        except pygame.error:
-            # A display may no longer support the saved fullscreen preference.
-            pass
-    pygame.display.set_mode(windowed_size, pygame.RESIZABLE)
-    return False
-
-
-def run_window(menu, fullscreen, draw_frame):
-    clock = pygame.time.Clock()
-    previous_frame = None
-
-    while True:
-        events = pygame.event.get()
-        screen = pygame.display.get_surface()
-        window_size = screen.get_size()
-        needs_redraw = False
-        for event in events:
-            if event.type == pygame.QUIT:
-                return Action.QUIT
-            if event.type in (pygame.WINDOWEXPOSED, pygame.WINDOWRESTORED):
-                needs_redraw = True
-            action = menu.handle(event, window_size, fullscreen)
-            if action in (Action.QUIT, Action.DISPLAY):
-                return action
-            if action is Action.START:
-                menu.show(Screen.GAME)
-            elif action is Action.SETTINGS:
-                menu.show(Screen.SETTINGS)
-            elif action is Action.BACK:
-                menu.show(Screen.TITLE)
-
-        frame_state = (window_size, menu.screen, menu.focus)
-        if all(window_size):
-            if frame_state != previous_frame or needs_redraw:
-                screen.blit(draw_frame(window_size), (0, 0))
-                pygame.display.flip()
-                previous_frame = frame_state
-        clock.tick(60)
