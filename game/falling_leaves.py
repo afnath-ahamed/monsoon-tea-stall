@@ -11,6 +11,8 @@ from .config import PROJECT_ROOT
 
 RED_LEAF = 0
 SIDE_CLEARANCE = 30  # Room for a fully rotated leaf on either side of its center.
+SETTLE_TIME = 220
+CONTACT_TILT = 0.58
 
 
 @dataclass(frozen=True)
@@ -31,6 +33,7 @@ class Leaf:
     tilt: float
     landing_angle: float
     disappear_at: int | None = None
+    gust_start: float = 0.0
 
     @property
     def expires_at(self):
@@ -39,19 +42,32 @@ class Leaf:
         return self.born + self.fall_time + self.rest_time
 
     def pose(self, now):
-        progress = min(1, (now - self.born) / self.fall_time)
+        age = now - self.born
+        progress = min(1, age / self.fall_time)
         flutter = sin(progress * self.rhythm + self.phase)
-        x = self.landing_x + self.breeze * (1 - progress)
+        if self.sprite == RED_LEAF:
+            drift = self.breeze * (1 - progress)
+            angle = self.landing_angle + flutter * self.tilt * (1 - progress)
+            width_scale = 1.0
+        else:
+            gust_progress = max(0, min(1, (progress - self.gust_start) / 0.28))
+            drift = self.breeze * sin(pi * gust_progress)**2
+            angle = self.landing_angle * CONTACT_TILT * progress**3 + flutter * self.tilt * (1 - progress)
+            if progress == 1:
+                tip = min(1, (age - self.fall_time) / SETTLE_TIME)
+                angle += self.landing_angle * (1 - CONTACT_TILT) * tip**2 * (3 - 2 * tip)
+            width_scale = 1 - 0.38 * flutter**2 * sin(pi * progress)
+
         left, right = self.x_bounds
+        x = min(right, max(left, self.landing_x + drift))
         sway = min(self.sway, x - left, right - x)
         x += sway * sin(pi * progress) * flutter
         # Keep a steady fall and ease into the landing over the last few moments.
         fall = progress + progress**8 * (1 - progress)
         y = -24 + (self.landing_y + 24) * fall
-        angle = self.landing_angle + flutter * self.tilt * (1 - progress)
         fade_time = self.born + self.fall_time + self.rest_time - 800
         opacity = max(0, 255 - round(255 * max(0, now - fade_time) / 800))
-        return (round(x), round(y)), angle, opacity
+        return (round(x), round(y)), angle, opacity, width_scale
 
 
 class FallingLeaves:
@@ -133,7 +149,12 @@ class FallingLeaves:
         if red:
             leaf = replace(leaf, disappear_at=self.first_contact(leaf))
         else:
-            sprite = self.rotated_sprite(leaf, leaf.landing_angle)
+            leaf = replace(
+                leaf, breeze=leaf.breeze * 0.16, sway=leaf.sway * 0.20,
+                tilt=leaf.tilt * 0.30, landing_angle=leaf.landing_angle * 0.34,
+                gust_start=rng.uniform(0.23, 0.53),
+            )
+            sprite = self.rotated_sprite(leaf, leaf.landing_angle * CONTACT_TILT)
             bottom_from_center = sprite.get_bounding_rect(min_alpha=24).bottom - sprite.get_height() // 2
             leaf = replace(leaf, landing_y=self.landing_line - bottom_from_center)
         self.leaves.append(leaf)
@@ -147,21 +168,35 @@ class FallingLeaves:
                             if self.touches_foreground(leaf, time))
         return leaf.born + leaf.fall_time
 
-    def rotated_sprite(self, leaf, angle):
-        return pygame.transform.rotozoom(self.sprites[leaf.sprite], angle, leaf.size / 64)
+    def rotated_sprite(self, leaf, angle, width_scale=1.0):
+        sprite = self.sprites[leaf.sprite]
+        if width_scale < 1:
+            size = (round(sprite.get_width() * width_scale), sprite.get_height())
+            sprite = pygame.transform.smoothscale(sprite, size)
+        return pygame.transform.rotozoom(sprite, angle, leaf.size / 64)
 
     def touches_foreground(self, leaf, now):
-        position, angle, _ = leaf.pose(now)
+        position, angle, _, _ = leaf.pose(now)
         if position[1] + leaf.size < self.foreground_top:
             return False
         sprite = self.rotated_sprite(leaf, angle)
         rect = sprite.get_rect(center=position)
         return self.foreground.overlap(pygame.mask.from_surface(sprite), rect.topleft) is not None
 
+    def render_leaf(self, leaf, now):
+        position, angle, opacity, width_scale = leaf.pose(now)
+        sprite = self.rotated_sprite(leaf, angle, width_scale)
+        rect = sprite.get_rect(center=position)
+        landed = now >= leaf.born + leaf.fall_time
+        if leaf.sprite != RED_LEAF and (landed or rect.bottom >= self.landing_line):
+            bottom = rect.top + sprite.get_bounding_rect(min_alpha=24).bottom
+            distance = self.landing_line - bottom
+            if distance < 0 or landed:
+                rect.y += distance
+        if opacity < 255:
+            sprite.set_alpha(opacity)
+        return sprite, rect
+
     def draw(self, scene):
         for leaf in self.leaves:
-            position, angle, opacity = leaf.pose(self.now)
-            sprite = self.rotated_sprite(leaf, angle)
-            if opacity < 255:
-                sprite.set_alpha(opacity)
-            scene.blit(sprite, sprite.get_rect(center=position))
+            scene.blit(*self.render_leaf(leaf, self.now))
