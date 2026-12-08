@@ -1,4 +1,4 @@
-"""Repaint the background inside the Windows modal resize loop."""
+"""Repaint the current screen inside the Windows modal resize loop."""
 
 from contextlib import contextmanager
 import ctypes as ct
@@ -13,7 +13,6 @@ WM_PAINT = 0x000F
 WM_ERASEBKGND = 0x0014
 WM_ENTERSIZEMOVE = 0x0231
 WM_EXITSIZEMOVE = 0x0232
-HALFTONE = 4
 DIB_RGB_COLORS = 0
 SRCCOPY = 0x00CC0020
 
@@ -41,10 +40,6 @@ user.ReleaseDC.argtypes = (wt.HWND, wt.HDC)
 user.ReleaseDC.restype = ct.c_int
 
 gdi = ct.WinDLL("gdi32")
-gdi.SetStretchBltMode.argtypes = (wt.HDC, ct.c_int)
-gdi.SetStretchBltMode.restype = ct.c_int
-gdi.SetBrushOrgEx.argtypes = (wt.HDC, ct.c_int, ct.c_int, ct.POINTER(wt.POINT))
-gdi.SetBrushOrgEx.restype = wt.BOOL
 gdi.StretchDIBits.argtypes = (
     wt.HDC, *(ct.c_int,) * 8, ct.c_char_p, ct.POINTER(BitmapHeader), wt.UINT, wt.DWORD
 )
@@ -61,40 +56,29 @@ controls.DefSubclassProc.argtypes = (wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
 controls.DefSubclassProc.restype = wt.LPARAM
 
 
-def _paint_background(hwnd, pixels, header, source_rect, background_crop):
+def _paint_frame(hwnd, draw_frame):
     client = wt.RECT()
     if not user.GetClientRect(hwnd, ct.byref(client)) or not client.right or not client.bottom:
         return
     size = (client.right, client.bottom)
-    crop = background_crop(source_rect, size)
+    frame = draw_frame(size)
+    pixels = pygame.image.tobytes(frame, "BGRA")
+    header = BitmapHeader(ct.sizeof(BitmapHeader), size[0], -size[1], 1, 32)
     dc = user.GetDC(hwnd)
     if not dc:
         return
 
     try:
-        previous_mode = gdi.SetStretchBltMode(dc, HALFTONE)
-        previous_origin = wt.POINT()
-        origin_set = gdi.SetBrushOrgEx(dc, 0, 0, ct.byref(previous_origin))
-        try:
-            gdi.StretchDIBits(
-                dc, 0, 0, *size, *crop, pixels, ct.byref(header), DIB_RGB_COLORS, SRCCOPY
-            )
-        finally:
-            if origin_set:
-                gdi.SetBrushOrgEx(dc, previous_origin.x, previous_origin.y, None)
-            if previous_mode:
-                gdi.SetStretchBltMode(dc, previous_mode)
+        gdi.StretchDIBits(
+            dc, 0, 0, *size, 0, 0, *size, pixels, ct.byref(header), DIB_RGB_COLORS, SRCCOPY
+        )
     finally:
         user.ReleaseDC(hwnd, dc)
 
 
 @contextmanager
-def repaint_during_resize(hwnd, image, background_crop):
-    """Paint from cached image bytes while SDL's regular event loop is paused."""
-    pixels = pygame.image.tobytes(image, "BGRA")
-    source_rect = image.get_rect()
-    header = BitmapHeader(ct.sizeof(BitmapHeader), source_rect.width,
-                          -source_rect.height, 1, 32)
+def repaint_during_resize(hwnd, draw_frame):
+    """Draw without advancing gameplay while SDL's regular loop is paused."""
     resizing = False
 
     @SUBCLASS_PROC
@@ -110,7 +94,7 @@ def repaint_during_resize(hwnd, image, background_crop):
         result = controls.DefSubclassProc(window, message, wparam, lparam)
         if resizing and message in (WM_PAINT, WM_SIZE):
             try:
-                _paint_background(window, pixels, header, source_rect, background_crop)
+                _paint_frame(window, draw_frame)
             except Exception:
                 resizing = False
                 logging.getLogger(__name__).exception("Could not repaint during window resize")

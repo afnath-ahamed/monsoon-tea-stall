@@ -13,9 +13,12 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-The current prototype shows the leaf-pattern background in a resizable window.
-The image fills the window while keeping its proportions. On Windows, it also
-redraws as you drag a window edge.
+The title screen has **Start Game**, **Settings**, and **Quit**. Use the mouse or
+use the arrow keys and Enter. Escape returns to the title from Settings or the
+game screen. The game screen currently shows the leaf-pattern background.
 
 Edit `settings.toml` to change the window title, starting size, or background
-image. The image path is relative to the settings file.
+image. The image path is relative to the settings file. The background keeps its
+proportions as the window changes size, including while you drag a window edge
+on Windows. The display mode you choose in Settings is saved separately for
+your user account.
