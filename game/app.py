@@ -6,6 +6,7 @@ import pygame
 from pygame._sdl2 import Window
 
 from .config import load_settings, load_theme
+from .game_screen import GameScreen
 from .menu import Action, Menu, Screen
 from .preferences import Preferences, load_preferences, preferences_path, save_preferences
 from .settings_screen import Command, SettingsScreen
@@ -67,10 +68,10 @@ class Application:
         pygame.display.set_caption(settings.title)
         image = pygame.image.load(str(settings.background)).convert()
         self.menu = Menu(settings.title, image, fit_background, theme)
-        self.game_image = image
+        game_background = image
         if settings.game_background is not None:
-            self.game_image = pygame.image.load(str(settings.game_background)).convert()
-        self.game_frame = None
+            game_background = pygame.image.load(str(settings.game_background)).convert()
+        self.game_screen = GameScreen(game_background, image, fit_background)
         self.menu.use_preferences(self.preferences)
         sizes = {value for value in WINDOW_PRESETS if fit_window_size(value, self.desktop) == value}
         sizes.update((self.windowed_size, default_size))
@@ -165,9 +166,7 @@ class Application:
 
     def draw_frame(self, size):
         if self.menu.screen is Screen.GAME:
-            if self.game_frame is None or self.game_frame.get_size() != size:
-                self.game_frame = fit_background(self.game_image, size)
-            return self.game_frame
+            return self.game_screen.draw(size)
         if self.menu.screen is not Screen.SETTINGS:
             return self.menu.draw(size, self.preferences.fullscreen)
         frame = self.menu.background_frame(size)
