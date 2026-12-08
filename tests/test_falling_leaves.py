@@ -7,7 +7,7 @@ import pygame
 from game.app import fit_background
 from game.cafe_preview import foreground_mask
 from game.config import PROJECT_ROOT
-from game.falling_leaves import RED_LEAF, FallingLeaves
+from game.falling_leaves import RED_LEAF, SETTLE_TIME, FallingLeaves
 
 
 class FallingLeavesTests(unittest.TestCase):
@@ -56,11 +56,14 @@ class FallingLeavesTests(unittest.TestCase):
         self.assertNotIn(red, animation.leaves)
         self.assertIn(leaf, animation.leaves)
         landing = leaf.born + leaf.fall_time
-        settled = leaf.pose(landing)
-        self.assertEqual(settled[0], (round(leaf.landing_x), round(leaf.landing_y)))
-        sprite = animation.rotated_sprite(leaf, settled[1])
-        pixels = sprite.get_bounding_rect(min_alpha=24).move(sprite.get_rect(center=settled[0]).topleft)
-        self.assertEqual(pixels.bottom, self.landing_line)
+        contact_pose = leaf.pose(landing)
+        settled = leaf.pose(landing + SETTLE_TIME)
+        self.assertEqual(contact_pose[0], (round(leaf.landing_x), round(leaf.landing_y)))
+        self.assertGreater(abs(settled[1]), abs(contact_pose[1]))
+        for now in (landing, landing + SETTLE_TIME // 2, landing + SETTLE_TIME):
+            sprite, rect = animation.render_leaf(leaf, now)
+            pixels = sprite.get_bounding_rect(min_alpha=24).move(rect.topleft)
+            self.assertEqual(pixels.bottom, self.landing_line)
         self.assertEqual(settled[2], 255)
         faded = leaf.pose(landing + leaf.rest_time - 400)
         self.assertEqual(faded[:2], settled[:2])
@@ -70,6 +73,22 @@ class FallingLeavesTests(unittest.TestCase):
         animation.start(20_000)
         animation.update(20_199)
         self.assertEqual(animation.leaves, [])
+
+    def test_orange_leaf_flutters_with_small_sideways_motion_and_slows_down(self):
+        animation = FallingLeaves(self.size, self.foreground, landing_line=self.landing_line,
+                                  stall=self.stall, random=Random(27))
+        animation.start(0)
+        animation.update(2300)
+        orange = next(leaf for leaf in animation.leaves if leaf.sprite != RED_LEAF)
+        poses = [orange.pose(orange.born + round(orange.fall_time * i / 100)) for i in range(101)]
+        x_values = [position[0] for position, *_ in poses]
+        y_values = [position[1] for position, *_ in poses]
+        self.assertLess(max(x_values) - min(x_values), 40)
+        self.assertGreater(max(x_values) - min(x_values), 5)
+        self.assertTrue(all(a <= b for a, b in zip(y_values, y_values[1:])))
+        self.assertLess(y_values[-1] - y_values[95], y_values[55] - y_values[50])
+        self.assertLess(min(pose[3] for pose in poses), 0.85)
+        self.assertEqual([poses[index][3] for index in (0, -1)], [1, 1])
 
     def test_red_leaves_drift_on_both_sides_without_crossing_the_stall(self):
         animation = FallingLeaves(self.size, self.foreground, landing_line=self.landing_line,
@@ -81,7 +100,7 @@ class FallingLeavesTests(unittest.TestCase):
             for leaf in animation.leaves:
                 if leaf.sprite != RED_LEAF:
                     continue
-                position, angle, _ = leaf.pose(now)
+                position, angle, _, _ = leaf.pose(now)
                 sprite = animation.rotated_sprite(leaf, angle)
                 rect = sprite.get_bounding_rect().move(sprite.get_rect(center=position).topleft)
                 if rect.right <= self.stall.left:
