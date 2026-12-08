@@ -52,10 +52,11 @@ class Leaf:
 
 
 class FallingLeaves:
-    def __init__(self, size, foreground, random=None):
+    def __init__(self, size, foreground, *, landing_line, random=None):
         self.width, self.height = size
         self.foreground = foreground
         self.foreground_top = foreground.get_bounding_rects()[0].top
+        self.landing_line = landing_line
         self.random = Random() if random is None else random
         self.sprites = []
         for color in ("red", "orange"):
@@ -118,6 +119,10 @@ class FallingLeaves:
         )
         if leaf.sprite == RED_LEAF:
             leaf = replace(leaf, disappear_at=self.first_contact(leaf))
+        else:
+            sprite = self.rotated_sprite(leaf, leaf.landing_angle)
+            bottom_from_center = sprite.get_bounding_rect(min_alpha=24).bottom - sprite.get_height() // 2
+            leaf = replace(leaf, landing_y=self.landing_line - bottom_from_center)
         self.leaves.append(leaf)
 
     def first_contact(self, leaf):
