@@ -59,11 +59,17 @@ class FallingLeavesTests(unittest.TestCase):
         contact_pose = leaf.pose(landing)
         settled = leaf.pose(landing + SETTLE_TIME)
         self.assertEqual(contact_pose[0], (round(leaf.landing_x), round(leaf.landing_y)))
-        self.assertGreater(abs(settled[1]), abs(contact_pose[1]))
+        self.assertLess(abs(contact_pose[1]), 25)
+        self.assertTrue(-75 < settled[1] < -65)
+        stem_positions = []
         for now in (landing, landing + SETTLE_TIME // 2, landing + SETTLE_TIME):
             sprite, rect = animation.render_leaf(leaf, now)
             pixels = sprite.get_bounding_rect(min_alpha=24).move(rect.topleft)
             self.assertEqual(pixels.bottom, self.landing_line)
+            stem = animation.orange_stem.rotate(-leaf.pose(now)[1]) * leaf.size / 64
+            stem_positions.append(rect.centerx + stem.x)
+        self.assertLessEqual(max(stem_positions) - min(stem_positions), 1)
+        self.assertGreater(pixels.width, pixels.height)
         self.assertEqual(settled[2], 255)
         faded = leaf.pose(landing + leaf.rest_time - 400)
         self.assertEqual(faded[:2], settled[:2])

@@ -10,9 +10,15 @@ from .config import PROJECT_ROOT
 
 
 RED_LEAF = 0
+ORANGE_LEAF = 1
 SIDE_CLEARANCE = 30  # Room for a fully rotated leaf on either side of its center.
-SETTLE_TIME = 220
+SETTLE_TIME = 260
 CONTACT_TILT = 0.58
+
+
+def opaque_row_center(sprite, y):
+    pixels = [x for x in range(sprite.get_width()) if sprite.get_at((x, y)).a >= 24]
+    return (pixels[0] + pixels[-1]) / 2
 
 
 @dataclass(frozen=True)
@@ -34,6 +40,7 @@ class Leaf:
     landing_angle: float
     disappear_at: int | None = None
     gust_start: float = 0.0
+    resting_angle: float = 0.0
 
     @property
     def expires_at(self):
@@ -55,7 +62,7 @@ class Leaf:
             angle = self.landing_angle * CONTACT_TILT * progress**3 + flutter * self.tilt * (1 - progress)
             if progress == 1:
                 tip = min(1, (age - self.fall_time) / SETTLE_TIME)
-                angle += self.landing_angle * (1 - CONTACT_TILT) * tip**2 * (3 - 2 * tip)
+                angle += (self.resting_angle - angle) * tip**2 * (3 - 2 * tip)
             width_scale = 1 - 0.38 * flutter**2 * sin(pi * progress)
 
         left, right = self.x_bounds
@@ -83,6 +90,13 @@ class FallingLeaves:
             bounds = image.get_bounding_rect(min_alpha=24)
             target = bounds.fit(pygame.Rect(0, 0, 64, 64))
             self.sprites.append(pygame.transform.smoothscale(image.subsurface(bounds), target.size))
+        orange = self.sprites[ORANGE_LEAF]
+        bounds = orange.get_bounding_rect(min_alpha=24)
+        stem = pygame.Vector2(opaque_row_center(orange, bounds.bottom - 1), bounds.bottom - 1)
+        blade = pygame.Vector2(opaque_row_center(orange, bounds.top), bounds.top)
+        self.orange_stem = stem - pygame.Vector2(orange.get_rect().center)
+        # In screen coordinates this rotation makes the stem-to-blade axis level.
+        self.orange_resting_angle = pygame.Vector2(1, 0).angle_to(blade - stem)
         orange_bounds = (SIDE_CLEARANCE, self.width - SIDE_CLEARANCE)
         self.orange_lanes = tuple((44 + i * (self.width - 88) / 7, orange_bounds) for i in range(8))
         side_bounds = (
@@ -119,7 +133,7 @@ class FallingLeaves:
     def spawn(self, now):
         rng = self.random
         if not self.colors:
-            self.colors = [0, 1]
+            self.colors = [RED_LEAF, ORANGE_LEAF]
             rng.shuffle(self.colors)
         red = self.colors[-1] == RED_LEAF
         lanes = enumerate(self.red_lanes, start=len(self.orange_lanes)) if red else enumerate(self.orange_lanes)
@@ -151,7 +165,8 @@ class FallingLeaves:
         else:
             leaf = replace(
                 leaf, breeze=leaf.breeze * 0.16, sway=leaf.sway * 0.20,
-                tilt=leaf.tilt * 0.30, landing_angle=leaf.landing_angle * 0.34,
+                tilt=leaf.tilt * 0.30, landing_angle=-abs(leaf.landing_angle) * 0.34,
+                resting_angle=self.orange_resting_angle,
                 gust_start=rng.uniform(0.23, 0.53),
             )
             sprite = self.rotated_sprite(leaf, leaf.landing_angle * CONTACT_TILT)
@@ -189,6 +204,11 @@ class FallingLeaves:
         rect = sprite.get_rect(center=position)
         landed = now >= leaf.born + leaf.fall_time
         if leaf.sprite != RED_LEAF and (landed or rect.bottom >= self.landing_line):
+            if landed:
+                # Pin the contact point horizontally and keep the visible edge on the strip.
+                start = self.orange_stem.rotate(-leaf.landing_angle * CONTACT_TILT)
+                current = self.orange_stem.rotate(-angle)
+                rect.x += round((start.x - current.x) * leaf.size / 64)
             bottom = rect.top + sprite.get_bounding_rect(min_alpha=24).bottom
             distance = self.landing_line - bottom
             if distance < 0 or landed:
