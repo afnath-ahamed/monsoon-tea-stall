@@ -19,13 +19,14 @@ class FallingLeavesTests(unittest.TestCase):
         self.addCleanup(pygame.display.quit)
         pygame.display.set_mode((32, 32))
         self.size = (543, 649)
+        self.landing_line = 580
         backdrop = pygame.image.load(PROJECT_ROOT / "assets" / "cafe-scene-background.png")
         self.foreground = foreground_mask(fit_background(backdrop, self.size))
 
     def test_spawn_sequence_and_motion_are_independent_of_frame_rate(self):
         final_states = []
         for fps in (30, 60, 120):
-            animation = FallingLeaves(self.size, self.foreground, Random(42))
+            animation = FallingLeaves(self.size, self.foreground, landing_line=self.landing_line, random=Random(42))
             animation.start(250)
             for frame in range(18 * fps + 1):
                 animation.update(250 + round(1000 * frame / fps))
@@ -36,7 +37,7 @@ class FallingLeavesTests(unittest.TestCase):
         self.assertEqual(final_states[1], final_states[2])
 
     def test_red_leaves_disappear_at_the_curve_and_orange_leaves_settle(self):
-        animation = FallingLeaves(self.size, self.foreground, Random(27))
+        animation = FallingLeaves(self.size, self.foreground, landing_line=self.landing_line, random=Random(27))
         animation.start(0)
         animation.update(2300)
         self.assertEqual({leaf.sprite for leaf in animation.leaves}, {0, 1})
@@ -54,6 +55,9 @@ class FallingLeavesTests(unittest.TestCase):
         landing = leaf.born + leaf.fall_time
         settled = leaf.pose(landing, animation.width)
         self.assertEqual(settled[0], (round(leaf.landing_x), round(leaf.landing_y)))
+        sprite = animation.rotated_sprite(leaf, settled[1])
+        pixels = sprite.get_bounding_rect(min_alpha=24).move(sprite.get_rect(center=settled[0]).topleft)
+        self.assertEqual(pixels.bottom, self.landing_line)
         self.assertEqual(settled[2], 255)
         faded = leaf.pose(landing + leaf.rest_time - 400, animation.width)
         self.assertEqual(faded[:2], settled[:2])

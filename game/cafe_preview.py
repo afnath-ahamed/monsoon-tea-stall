@@ -43,6 +43,13 @@ def draw_dash_line(surface, color, start, end):
                          start + step * min(offset + 7, length), width=3)
 
 
+def load_scene_strip(filename, width):
+    image = pygame.image.load(PROJECT_ROOT / "assets" / filename).convert_alpha()
+    artwork = image.subsurface(image.get_bounding_rect(min_alpha=24))
+    height = round(width * artwork.get_height() / artwork.get_width())
+    return pygame.transform.smoothscale(artwork, (width, height))
+
+
 class CafePreview:
     def __init__(self, title, theme, fit_background, size):
         self.title = title
@@ -58,15 +65,15 @@ class CafePreview:
             pygame.image.load(PROJECT_ROOT / "assets" / "cafe-scene-background.png").convert(),
             self.scene_area.size,
         )
-        canopy = pygame.image.load(PROJECT_ROOT / "assets" / "cafe-leaf-canopy.png").convert_alpha()
-        canopy = canopy.subsurface(canopy.get_bounding_rect(min_alpha=24))
-        scene_width = self.scene_area.width
-        canopy_height = round(scene_width * canopy.get_height() / canopy.get_width())
-        self.canopy = pygame.transform.smoothscale(canopy, (scene_width, canopy_height))
+        self.canopy = load_scene_strip("cafe-leaf-canopy.png", self.scene_area.width)
+        self.floor = load_scene_strip("cafe-floor-strip.png", self.scene_area.width)
+        self.floor_rect = self.floor.get_rect(bottomleft=(0, self.scene_area.height))
         self.scene = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         self.scene_mask = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         pygame.draw.rect(self.scene_mask, "white", self.scene_mask.get_rect(), border_radius=18)
-        self.leaves = FallingLeaves(self.scene_area.size, foreground_mask(self.backdrop))
+        self.leaves = FallingLeaves(
+            self.scene_area.size, foreground_mask(self.backdrop), landing_line=self.floor_rect.top
+        )
         self.fonts = {}
         self.layer = None
         self.text_scale = None
@@ -75,6 +82,7 @@ class CafePreview:
         self.scene.blit(self.backdrop, (0, 0))
         self.leaves.draw(self.scene)
         self.scene.blit(self.canopy, (0, 0))
+        self.scene.blit(self.floor, self.floor_rect)
         self.scene.blit(self.scene_mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         return self.scene
 
