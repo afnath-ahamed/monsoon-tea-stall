@@ -50,6 +50,30 @@ def load_scene_artwork(filename, width):
     return pygame.transform.smoothscale(artwork, (width, height))
 
 
+def place_barista(stall):
+    """Keep the cat and paws visible over the stall's own counter."""
+    artwork = pygame.image.load(PROJECT_ROOT / "assets" / "cafe-cat-barista.png").convert_alpha()
+    counter_y = 1080
+    crop = pygame.Rect(210, 376, 950, 758)
+    cat = pygame.Surface(crop.size, pygame.SRCALPHA)
+    cat.blit(artwork, (0, 0), (crop.x, crop.y, crop.width, counter_y - crop.y))
+
+    # Below the sprite's counter line, keep only the dark pixels of the paws.
+    for left, right in ((250, 463), (787, 995)):
+        for y in range(counter_y, crop.bottom):
+            for x in range(left, right):
+                pixel = artwork.get_at((x, y))
+                if pixel.r < 110 and pixel.g < 45:
+                    cat.set_at((x - crop.x, y - crop.y), pixel)
+
+    scale = stall.width * 0.40 / 800
+    sprite = pygame.transform.smoothscale(cat, (round(crop.width * scale), round(crop.height * scale)))
+    counter = stall.top + round(stall.height * 0.64)
+    position = (stall.centerx - round((620 - crop.x) * scale),
+                counter - round((counter_y - crop.y) * scale))
+    return sprite, position
+
+
 class CafePreview:
     def __init__(self, title, theme, fit_background, size):
         self.title = title
@@ -70,6 +94,7 @@ class CafePreview:
         self.floor_rect = self.floor.get_rect(bottomleft=(0, self.scene_area.height))
         self.stall = load_scene_artwork("cafe-stall.png", round(self.scene_area.width * 0.52))
         self.stall_rect = self.stall.get_rect(midbottom=(self.scene_area.width // 2, self.floor_rect.top))
+        self.barista, self.barista_position = place_barista(self.stall_rect)
         self.scene = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         self.scene_mask = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         pygame.draw.rect(self.scene_mask, "white", self.scene_mask.get_rect(), border_radius=18)
@@ -83,6 +108,7 @@ class CafePreview:
     def draw_scene(self):
         self.scene.blit(self.backdrop, (0, 0))
         self.scene.blit(self.stall, self.stall_rect)
+        self.scene.blit(self.barista, self.barista_position)
         self.leaves.draw(self.scene)
         self.scene.blit(self.canopy, (0, 0))
         self.scene.blit(self.floor, self.floor_rect)
