@@ -5,9 +5,9 @@ from unittest.mock import patch
 
 import pygame
 
-import main
-from menu import Action, Menu, Screen
-from preferences import load_fullscreen, save_fullscreen
+from game import app
+from game.menu import Action, Menu, Screen
+from game.preferences import load_fullscreen, save_fullscreen
 
 
 def key(key_code):
@@ -19,7 +19,7 @@ class MenuTests(unittest.TestCase):
         pygame.font.init()
         self.addCleanup(pygame.font.quit)
         image = pygame.Surface((200, 100))
-        self.menu = Menu("Test Café", image, main.fit_background)
+        self.menu = Menu("Test Café", image, app.fit_background)
 
     def test_keyboard_wraps_and_activates_selection(self):
         size = (1280, 720)
@@ -58,7 +58,7 @@ class MenuTests(unittest.TestCase):
 
         def record(menu, size, fullscreen):
             frames.append((menu.screen, fullscreen))
-            assert pygame.display.get_caption()[0] == main.load_settings().title
+            assert pygame.display.get_caption()[0] == app.load_settings().title
             return original_draw(menu, size, fullscreen)
 
         enter = key(pygame.K_RETURN)
@@ -69,11 +69,11 @@ class MenuTests(unittest.TestCase):
             preference_file = Path(directory) / "preferences.json"
             with (
                 patch.dict("os.environ", {"SDL_VIDEODRIVER": "dummy"}),
-                patch.object(main, "preferences_path", return_value=preference_file),
+                patch.object(app, "preferences_path", return_value=preference_file),
                 patch.object(pygame.event, "get", side_effect=events),
                 patch.object(Menu, "draw", record),
             ):
-                main.main()
+                app.main()
             self.assertTrue(preference_file.is_file())
             self.assertFalse(load_fullscreen(preference_file))
         self.assertEqual(frames, [

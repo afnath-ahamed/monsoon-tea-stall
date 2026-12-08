@@ -22,3 +22,10 @@ image. The image path is relative to the settings file. The background keeps its
 proportions as the window changes size, including while you drag a window edge
 on Windows. The display mode you choose in Settings is saved separately for
 your user account.
+
+## Project layout
+
+`main.py` launches the game. `game/app.py` handles the window and screen
+transitions, `game/menu.py` handles menu drawing and input, and
+`game/config.py` loads the project defaults. Images live in `assets/`
+and automated checks in `tests/`.
