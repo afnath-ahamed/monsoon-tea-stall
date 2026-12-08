@@ -6,6 +6,7 @@ from enum import Enum, auto
 import pygame
 
 from .controls import MENU_ACTIONS, assignable, key_label
+from .menu import fit_ui_scale
 from .preferences import FRAME_RATES, SCALES
 
 
@@ -71,8 +72,8 @@ class SettingsScreen:
     def geometry(self, size, preferences):
         narrow = size[0] < size[1] * 1.23
         width, height = (640, 720) if narrow else (1032, 606)
-        scale = min(size[0] / (width + 24), size[1] / (height + 24),
-                    1.15 * preferences.ui_scale / 100)
+        available = min(size[0] / (width + 24), size[1] / (height + 24))
+        scale = fit_ui_scale(available, 1.15, preferences.ui_scale)
         target = pygame.Rect(0, 0, max(1, round(width * scale)), max(1, round(height * scale)))
         target.center = (size[0] // 2, size[1] // 2)
         tabs = {}

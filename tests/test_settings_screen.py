@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import DEFAULT, call, patch
 
 import pygame
 
@@ -55,6 +55,27 @@ class SettingsTests(unittest.TestCase):
         changed = replace(changed, frame_rate=120, high_contrast=True)
         restored = self.settings.reset(changed)
         self.assertEqual(restored, replace(self.preferences, frame_rate=120))
+
+    def test_ui_scale_changes_title_and_settings_even_in_constrained_windows(self):
+        pygame.font.init()
+        self.addCleanup(pygame.font.quit)
+        menu = Menu("Test Café", pygame.Surface((200, 100)), app.fit_background, load_theme())
+        for size in ((1280, 720), (800, 600), (450, 800)):
+            with self.subTest(size=size):
+                bounds = pygame.Rect((0, 0), size)
+                menu_widths = []
+                settings_widths = []
+                for percent in (100, 115, 130):
+                    preferences = replace(self.preferences, ui_scale=percent)
+                    menu.use_preferences(preferences)
+                    menu_panel, _ = menu.layout(size, False)
+                    settings_panel, *_ = self.settings.geometry(size, preferences)
+                    self.assertTrue(bounds.contains(menu_panel))
+                    self.assertTrue(bounds.contains(settings_panel))
+                    menu_widths.append(menu_panel.width)
+                    settings_widths.append(settings_panel.width)
+                for widths in (menu_widths, settings_widths):
+                    self.assertTrue(widths[0] < widths[1] < widths[2], widths)
 
     def test_binding_conflict_can_be_cancelled_or_swapped(self):
         size = (1280, 720)
@@ -202,6 +223,55 @@ class SettingsTests(unittest.TestCase):
                     self.assertEqual(load_preferences(path, application.defaults), application.defaults)
                     application.handle(key(pygame.K_ESCAPE), size, 10_201)
                     self.assertEqual(application.menu.screen, Screen.GAME)
+            finally:
+                pygame.quit()
+
+    def test_failed_display_and_failed_rollback_use_a_safe_window_without_saving(self):
+        with TemporaryDirectory() as directory, patch.dict("os.environ", {"SDL_VIDEODRIVER": "dummy"}):
+            path = Path(directory) / "preferences.json"
+            saved = replace(self.preferences, fullscreen=True)
+            save_preferences(path, saved)
+            pygame.display.init()
+            pygame.font.init()
+            try:
+                with ExitStack() as hook:
+                    application = app.Application(load_settings(), load_theme(), path, hook)
+                    application.open_settings()
+                    previous = application.windowed_size
+                    with patch.object(
+                        application, "set_display", wraps=application.set_display,
+                        side_effect=[pygame.error("new mode failed"), pygame.error("old mode failed"), DEFAULT],
+                    ) as display:
+                        application.apply(replace(application.preferences, fullscreen=False), now=10)
+                    self.assertEqual(display.call_args_list, [
+                        call(previous, False), call(previous, True),
+                        call(application.defaults.window_size, False),
+                    ])
+                    self.assertFalse(application.preferences.fullscreen)
+                    self.assertIsNone(application.preview)
+                    self.assertIn("Using Windowed mode", application.settings.notice)
+                    self.assertEqual(load_preferences(path, self.preferences), saved)
+            finally:
+                pygame.quit()
+
+    def test_frame_rate_change_reaches_running_clock_and_is_saved(self):
+        with TemporaryDirectory() as directory, patch.dict("os.environ", {"SDL_VIDEODRIVER": "dummy"}):
+            path = Path(directory) / "preferences.json"
+            pygame.display.init()
+            pygame.font.init()
+            try:
+                with ExitStack() as hook:
+                    application = app.Application(load_settings(), load_theme(), path, hook)
+                    application.open_settings()
+                    application.settings.focus = "frame_rate"
+                    events = [[], [key(pygame.K_RIGHT)], [pygame.event.Event(pygame.QUIT)]]
+                    with (
+                        patch.object(pygame.time, "Clock") as clock,
+                        patch.object(pygame.event, "get", side_effect=events),
+                    ):
+                        application.run()
+                    self.assertEqual(clock.return_value.tick.call_args_list, [call(60), call(120)])
+                    self.assertEqual(load_preferences(path, self.preferences).frame_rate, 120)
             finally:
                 pygame.quit()
 
