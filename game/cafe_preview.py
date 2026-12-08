@@ -10,11 +10,11 @@ TITLE_COLOR = "#2e1524"
 
 
 UPGRADES = (
-    ("Hand Mill", "Grind beans fresh for each cup", 180),
-    ("Linen Awning", "Shade the serving counter", 440),
-    ("Garden Bench", "Add a seat by the maples", 900),
-    ("Ceramic Dripper", "Offer a slow-brew coffee", 1850),
-    ("Stone Lantern", "Light the garden path", 3000),
+    ("Counter Repair", "Profit +¥20", 150),
+    ("Maplewood Sign", "Profit +¥50", 500),
+    ("Paper Lantern", "Tip chance +2%", 1200),
+    ("Garden Stool", "Profit +¥100", 3000),
+    ("Ceramic Dripper", "Profit +¥200", 7000),
 )
 
 
