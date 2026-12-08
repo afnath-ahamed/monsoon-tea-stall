@@ -9,8 +9,9 @@ import pygame
 
 from game import app
 from game.config import load_settings, load_theme
-from game.menu import Screen
-from game.preferences import Preferences, load_preferences
+from game.controls import ControlAction, MENU_ACTIONS
+from game.menu import Action, Menu, Screen
+from game.preferences import Preferences, load_preferences, save_preferences
 from game.settings_screen import Command, SettingsScreen
 
 
@@ -64,9 +65,77 @@ class SettingsTests(unittest.TestCase):
             if decision == pygame.K_ESCAPE:
                 self.assertIsNone(result)
             else:
-                self.assertEqual(result.bindings.up, pygame.K_DOWN)
-                self.assertEqual(result.bindings.down, pygame.K_UP)
+                self.assertEqual(result.bindings.pair("up")[0], pygame.K_DOWN)
+                self.assertEqual(result.bindings.pair("down")[0], pygame.K_UP)
             self.assertIsNone(self.settings.conflict)
+
+    def test_alternate_can_be_added_cleared_and_cancelled_by_mouse(self):
+        size = (640, 960)
+        self.settings.select_category("Controls")
+        area, logical, _, _, rows, _ = self.settings.geometry(size, self.preferences)
+
+        def click(point, preferences):
+            position = (area.x + round(point[0] * area.width / logical[0]),
+                        area.y + round(point[1] * area.height / logical[1]))
+            event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=position, button=1)
+            return self.settings.handle(event, size, preferences)
+
+        alternate = self.settings.binding_rects(rows["up"])[1]
+        clear, cancel = self.settings.dialog_buttons(logical)
+        click(alternate.center, self.preferences)
+        self.assertEqual(self.settings.capture, ("up", 1))
+        click(cancel.center, self.preferences)
+        self.assertIsNone(self.settings.capture)
+        click(alternate.center, self.preferences)
+        changed = self.settings.handle(key(pygame.K_w), size, self.preferences)
+        self.assertEqual(changed.bindings.pair("up"), (pygame.K_UP, pygame.K_w))
+        click(alternate.center, changed)
+        result = click(clear.center, changed)
+        self.assertEqual(result, self.preferences)
+
+    def test_empty_alternate_cannot_take_an_actions_only_key(self):
+        size = (1280, 720)
+        self.settings.select_category("Controls")
+        self.settings.slot = 1
+        self.settings.activate("up", self.preferences)
+        self.assertIsNone(self.settings.handle(key(pygame.K_DOWN), size, self.preferences))
+        self.assertIsNone(self.settings.conflict)
+        self.assertIn("needs its key", self.settings.notice)
+        self.settings.handle(key(pygame.K_ESCAPE), size, self.preferences)
+        self.assertIsNone(self.settings.capture)
+
+    def test_migrates_existing_bindings_and_persists_both_slots(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "preferences.json"
+            path.write_text(f'{{"bindings": {{"up": {pygame.K_w}}}, "frame_rate": 120}}',
+                            encoding="utf-8")
+            preferences = load_preferences(path, self.preferences)
+            self.assertEqual(preferences.bindings.pair("up"), (pygame.K_w, None))
+            self.assertEqual(preferences.frame_rate, 120)
+            bindings = preferences.bindings.set_key(("up", 1), pygame.K_UP)
+            changed = replace(preferences, bindings=bindings)
+            save_preferences(path, changed)
+            self.assertEqual(load_preferences(path, self.preferences), changed)
+
+    def test_confirm_and_back_bindings_work_with_permanent_fallbacks(self):
+        size = (1280, 720)
+        self.settings.select_category("Controls")
+        self.settings.activate("confirm", self.preferences)
+        changed = self.settings.handle(key(pygame.K_f), size, self.preferences)
+        self.settings.activate("back", changed)
+        changed = self.settings.handle(key(pygame.K_q), size, changed)
+        self.assertTrue(changed.bindings.matches("confirm", pygame.K_RETURN))
+        self.assertTrue(changed.bindings.matches("back", pygame.K_ESCAPE))
+        self.assertIs(self.settings.handle(key(pygame.K_q), size, changed), Command.BACK)
+
+        pygame.font.init()
+        self.addCleanup(pygame.font.quit)
+        menu = Menu("Test Café", pygame.Surface((200, 100)), app.fit_background, load_theme())
+        menu.use_preferences(changed)
+        self.assertIs(menu.handle(key(pygame.K_f), size, False), Action.START)
+        self.assertIs(menu.handle(key(pygame.K_RETURN), size, False), Action.START)
+        self.assertIs(menu.handle(key(pygame.K_q), size, False), Action.QUIT)
+        self.assertIs(menu.handle(key(pygame.K_ESCAPE), size, False), Action.QUIT)
 
     def test_display_timeout_restores_the_old_size_without_saving(self):
         with TemporaryDirectory() as directory, patch.dict("os.environ", {"SDL_VIDEODRIVER": "dummy"}):
@@ -99,3 +168,19 @@ class SettingsTests(unittest.TestCase):
             self.settings.handle(key(pygame.K_RETURN), size, self.preferences, preview=True),
             Command.REVERT,
         )
+
+    def test_controls_scroll_to_keyboard_focus_when_more_actions_are_added(self):
+        size = (1280, 720)
+        actions = MENU_ACTIONS | {"interact": ControlAction("Interact", pygame.K_e)}
+        with patch("game.settings_screen.MENU_ACTIONS", actions):
+            self.settings.select_category("Controls")
+            self.settings.focus = "back"
+            self.settings.handle(key(pygame.K_DOWN), size, self.preferences)
+            self.assertEqual(self.settings.focus, "interact")
+            _, _, _, _, rows, _ = self.settings.geometry(size, self.preferences)
+            self.assertIn("interact", rows)
+            wheel = pygame.event.Event(pygame.MOUSEWHEEL, y=1)
+            self.settings.handle(wheel, size, self.preferences)
+            _, _, _, _, rows, _ = self.settings.geometry(size, self.preferences)
+            self.assertIn("up", rows)
+            self.assertNotIn("interact", rows)

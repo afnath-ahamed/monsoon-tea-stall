@@ -5,13 +5,12 @@ from enum import Enum, auto
 
 import pygame
 
-from .preferences import FRAME_RATES, RESERVED_KEYS, SCALES
+from .controls import MENU_ACTIONS, assignable, key_label
+from .preferences import FRAME_RATES, SCALES
 
 
 CATEGORIES = ("Display", "Audio", "Accessibility", "Controls")
-CONTROL_LABELS = {
-    "up": "Move Up", "down": "Move Down", "left": "Previous Value", "right": "Next Value",
-}
+RETURN_BUTTON = "return_to_previous"
 
 
 class Command(Enum):
@@ -42,6 +41,8 @@ class SettingsScreen:
     def open(self):
         self.category = "Display"
         self.focus = "fullscreen"
+        self.slot = 0
+        self.control_offset = 0
         self.capture = None
         self.conflict = None
         self.notice = ""
@@ -64,7 +65,7 @@ class SettingsScreen:
                 Option("high_contrast", "High-Contrast Focus", (False, True)),
             ]
         if self.category == "Controls":
-            return [Option(name, label) for name, label in CONTROL_LABELS.items()]
+            return [Option(name, action.label) for name, action in MENU_ACTIONS.items()]
         return []
 
     def geometry(self, size, preferences):
@@ -82,13 +83,18 @@ class SettingsScreen:
                 tabs[name] = pygame.Rect(35, 126 + index * 61, 196, 49)
         left, top = (26, 210) if narrow else (288, 178)
         content = pygame.Rect(left, top, width - left - 38, height - top - 112)
+        row_step, row_height = (48, 42) if self.category == "Controls" else (69, 57)
+        options = self.options(preferences)
+        if self.category == "Controls":
+            count = self.visible_controls(height, top)
+            options = options[self.control_offset:self.control_offset + count]
         rows = {
-            option.name: pygame.Rect(content.x, content.y + index * 69, content.width, 57)
-            for index, option in enumerate(self.options(preferences))
+            option.name: pygame.Rect(content.x, content.y + index * row_step, content.width, row_height)
+            for index, option in enumerate(options)
         }
         footer = {
             "reset": pygame.Rect(35, height - 79, 285, 48),
-            "back": pygame.Rect(width - 193, height - 79, 155, 48),
+            RETURN_BUTTON: pygame.Rect(width - 193, height - 79, 155, 48),
         }
         return target, (width, height), tabs, content, rows, footer
 
@@ -98,9 +104,17 @@ class SettingsScreen:
         return pygame.Rect(row.right - width - 14, row.y + 8, width, row.height - 16)
 
     @staticmethod
+    def binding_rects(row):
+        width = min(154, int(row.width * 0.24))
+        right = pygame.Rect(row.right - width - 14, row.y + 4, width, row.height - 8)
+        return right.move(-width - 10, 0), right
+
+    @staticmethod
+    def visible_controls(height, top):
+        return max(1, (height - top - 130) // 48)
+
+    @staticmethod
     def value_label(option, preferences):
-        if option.name in CONTROL_LABELS:
-            return pygame.key.name(getattr(preferences.bindings, option.name)).title()
         value = getattr(preferences, option.name)
         if option.name == "fullscreen":
             return "Fullscreen" if value else "Windowed"
@@ -115,6 +129,8 @@ class SettingsScreen:
     def select_category(self, name):
         self.category = name
         self.focus = name
+        self.slot = 0
+        self.control_offset = 0
         self.notice = ""
 
     def reset(self, preferences):
@@ -129,7 +145,7 @@ class SettingsScreen:
         if name in CATEGORIES:
             self.select_category(name)
             return None
-        if name == "back":
+        if name == RETURN_BUTTON:
             return Command.BACK
         if name == "reset":
             if self.category == "Display":
@@ -137,8 +153,8 @@ class SettingsScreen:
             return self.reset(preferences)
         for option in self.options(preferences):
             if option.name == name and option.enabled:
-                if name in CONTROL_LABELS:
-                    self.capture = name
+                if name in MENU_ACTIONS:
+                    self.capture = (name, self.slot)
                     self.notice = ""
                     return None
                 current = getattr(preferences, name)
@@ -157,11 +173,12 @@ class SettingsScreen:
 
     def dialog_input(self, event, point, size, bindings):
         if event.type == pygame.KEYDOWN:
-            if event.key in (pygame.K_TAB, bindings.left, bindings.right):
+            key = event.key
+            if key == pygame.K_TAB or bindings.matches("left", key) or bindings.matches("right", key):
                 self.dialog_focus = 1 - self.dialog_focus
-            if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+            elif bindings.matches("confirm", key):
                 return (Command.KEEP, Command.REVERT)[self.dialog_focus]
-            if event.key == pygame.K_ESCAPE:
+            elif bindings.matches("back", key):
                 return Command.REVERT
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             for rect, result in zip(self.dialog_buttons(size), (Command.KEEP, Command.REVERT)):
@@ -169,83 +186,142 @@ class SettingsScreen:
                     return result
         return None
 
+    def clear_capture(self, preferences):
+        slot = self.capture
+        if preferences.bindings.key(slot) is None or not preferences.bindings.can_clear(slot):
+            self.notice = "This action needs a key. Choose a replacement or cancel."
+            return None
+        self.capture = None
+        self.notice = ""
+        return replace(preferences, bindings=preferences.bindings.set_key(slot, None))
+
+    def handle_binding_dialog(self, event, point, size, preferences):
+        bindings = preferences.bindings
+        if self.conflict:
+            decision = self.dialog_input(event, point, size, bindings)
+            if decision is None:
+                return None
+            owner, key, previous = self.conflict
+            slot, self.capture, self.conflict = self.capture, None, None
+            self.notice = ""
+            if decision is Command.KEEP:
+                return replace(preferences, bindings=bindings.set_key(owner, previous).set_key(slot, key))
+            return None
+
+        clear, cancel = self.dialog_buttons(size)
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if cancel.collidepoint(point):
+                self.capture = None
+                self.notice = ""
+            elif (clear.collidepoint(point) and bindings.key(self.capture) is not None
+                  and bindings.can_clear(self.capture)):
+                return self.clear_capture(preferences)
+            return None
+        if event.type != pygame.KEYDOWN:
+            return None
+        key = event.key
+        if key == pygame.K_ESCAPE:
+            self.capture = None
+            self.notice = ""
+            return None
+        if key in (pygame.K_DELETE, pygame.K_BACKSPACE):
+            return self.clear_capture(preferences)
+        if not assignable(key):
+            self.notice = "That key is reserved. Press another key."
+            return None
+        slot = self.capture
+        owner = bindings.owner(key)
+        if owner and owner != slot:
+            previous = bindings.key(slot)
+            if not assignable(previous):
+                if not bindings.can_clear(owner):
+                    self.notice = "That action needs its key. Choose a different key."
+                    return None
+                previous = None
+            self.conflict = (owner, key, previous)
+            self.open_dialog()
+            return None
+        self.capture = None
+        self.notice = ""
+        return replace(preferences, bindings=bindings.set_key(slot, key))
+
     def handle(self, event, size, preferences, preview=False):
-        target, logical_size, tabs, _, rows, footer = self.geometry(size, preferences)
+        target, logical_size, tabs, content, rows, footer = self.geometry(size, preferences)
         point = (0, 0)
         if hasattr(event, "pos"):
             point = ((event.pos[0] - target.x) * logical_size[0] / target.width,
                      (event.pos[1] - target.y) * logical_size[1] / target.height)
         if preview:
             return self.dialog_input(event, point, logical_size, preferences.bindings)
-        if self.conflict:
-            decision = self.dialog_input(event, point, logical_size, preferences.bindings)
-            if decision is None:
-                return None
-            name, key, other = self.conflict
-            self.conflict = None
-            self.capture = None
-            if decision is Command.KEEP:
-                return replace(preferences, bindings=replace(
-                    preferences.bindings, **{name: key, other: getattr(preferences.bindings, name)}
-                ))
-            return None
         if self.capture:
-            if event.type != pygame.KEYDOWN:
-                return None
-            if event.key == pygame.K_ESCAPE:
-                self.capture = None
-                self.notice = ""
-                return None
-            if event.key in RESERVED_KEYS:
-                self.notice = "Choose another key. Enter, Space, Tab, and Esc are reserved."
-                return None
-            for other in CONTROL_LABELS:
-                if other != self.capture and event.key == getattr(preferences.bindings, other):
-                    self.conflict = (self.capture, event.key, other)
-                    self.open_dialog()
-                    return None
-            name, self.capture = self.capture, None
-            self.notice = ""
-            return replace(preferences, bindings=replace(preferences.bindings, **{name: event.key}))
+            return self.handle_binding_dialog(event, point, logical_size, preferences)
+        if event.type == pygame.MOUSEWHEEL and self.category == "Controls":
+            count = self.visible_controls(logical_size[1], content.top)
+            maximum = max(0, len(MENU_ACTIONS) - count)
+            self.control_offset = max(0, min(maximum, self.control_offset - event.y))
+            names = list(MENU_ACTIONS)
+            if self.focus in MENU_ACTIONS and self.focus not in names[self.control_offset:self.control_offset + count]:
+                self.focus = names[self.control_offset]
+            return None
 
         options = [option.name for option in self.options(preferences) if option.enabled]
-        controls = options + (["reset"] if self.reset_available() else []) + ["back"]
+        controls = options + (["reset"] if self.reset_available() else []) + [RETURN_BUTTON]
         if event.type == pygame.KEYDOWN:
             key = event.key
             bindings = preferences.bindings
-            if key == pygame.K_ESCAPE:
+            up = bindings.matches("up", key)
+            down = bindings.matches("down", key)
+            left = bindings.matches("left", key)
+            right = bindings.matches("right", key)
+            if bindings.matches("back", key):
                 return Command.BACK
             if key == pygame.K_TAB:
-                targets = list(CATEGORIES) + controls
+                targets = [(name, slot) for name in (*CATEGORIES, *controls)
+                           for slot in range(2 if self.category == "Controls" and name in MENU_ACTIONS else 1)]
                 direction = -1 if getattr(event, "mod", 0) & pygame.KMOD_SHIFT else 1
-                self.focus = targets[(targets.index(self.focus) + direction) % len(targets)] if self.focus in targets else targets[0]
-            elif self.focus in CATEGORIES and key in (bindings.up, bindings.down, bindings.left, bindings.right):
-                direction = -1 if key in (bindings.up, bindings.left) else 1
+                current = (self.focus, self.slot if self.focus in MENU_ACTIONS else 0)
+                index = targets.index(current) if current in targets else -1
+                self.focus, self.slot = targets[(index + direction) % len(targets)]
+            elif self.focus in CATEGORIES and (up or down or left or right):
+                direction = -1 if up or left else 1
                 self.select_category(CATEGORIES[(CATEGORIES.index(self.focus) + direction) % len(CATEGORIES)])
-            elif key in (bindings.up, bindings.down):
+            elif up or down:
                 index = controls.index(self.focus) if self.focus in controls else -1
-                self.focus = controls[(index + (1 if key == bindings.down else -1)) % len(controls)]
-            elif key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                self.focus = controls[(index + (1 if down else -1)) % len(controls)]
+            elif bindings.matches("confirm", key):
                 if self.focus in CATEGORIES:
                     self.select_category(self.focus)
                     self.focus = next(
-                        (option.name for option in self.options(preferences) if option.enabled), "back"
+                        (option.name for option in self.options(preferences) if option.enabled), RETURN_BUTTON
                     )
                 else:
                     return self.activate(self.focus, preferences)
-            elif key in (bindings.left, bindings.right) and self.focus in options:
-                if self.category != "Controls":
-                    return self.activate(self.focus, preferences, -1 if key == bindings.left else 1)
+            elif (left or right) and self.focus in options:
+                if self.category == "Controls":
+                    self.slot = int(right)
+                else:
+                    return self.activate(self.focus, preferences, -1 if left else 1)
         elif event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
             for name, rect in (tabs | rows | footer).items():
                 if not rect.collidepoint(point) or name not in (*CATEGORIES, *controls):
                     continue
                 self.focus = name
+                if self.category == "Controls" and name in rows:
+                    for index, binding in enumerate(self.binding_rects(rect)):
+                        if binding.collidepoint(point):
+                            self.slot = index
+                            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                                return self.activate(name, preferences)
+                    break
                 if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     if name not in rows or self.choice_rect(rect).collidepoint(point):
                         direction = -1 if name in rows and point[0] < self.choice_rect(rect).centerx else 1
                         return self.activate(name, preferences, direction)
                 break
+        if self.category == "Controls" and self.focus in MENU_ACTIONS and self.focus not in rows:
+            count = self.visible_controls(logical_size[1], content.top)
+            index = list(MENU_ACTIONS).index(self.focus)
+            self.control_offset = index if index < self.control_offset else index - count + 1
         return None
 
     def draw(self, frame, preferences, seconds=None):
@@ -280,30 +356,42 @@ class SettingsScreen:
             text(name, theme.typography.button_size, rect.center, anchor="center", max_width=rect.width - 15)
         if size[0] > 640:
             pygame.draw.line(panel, colors.panel_border, (258, 120), (258, size[1] - 112), 2)
-        text(self.category, 38, (content.x, content.y - 49), max_width=content.width)
+        heading = "Menu Controls" if self.category == "Controls" else self.category
+        text(heading, 38, (content.x, content.y - 49), max_width=content.width)
+        if self.category == "Controls":
+            first_row = next(iter(rows.values()))
+            for rect, label in zip(self.binding_rects(first_row), ("Primary", "Alternate")):
+                text(label, 20, (rect.centerx, first_row.y - 13), anchor="center",
+                     max_width=rect.width)
         for option in self.options(preferences):
+            if option.name not in rows:
+                continue
             row = rows[option.name]
-            selection = self.choice_rect(row)
+            control = self.category == "Controls"
+            targets = self.binding_rects(row) if control else (self.choice_rect(row),)
             box(row, theme.settings_row)
             text(option.label, theme.typography.button_size, (row.x + 16, row.centery), anchor="midleft",
-                 max_width=selection.x - row.x - 29)
-            label = self.value_label(option, preferences)
-            if self.capture == option.name:
-                label = "Press a key"
-            if option.enabled:
-                box(selection, colors.panel, focus if option.name == self.focus else colors.button_border)
-            inset = 37 if option.values and option.enabled else 10
-            text(label, 25, selection.center, anchor="center", max_width=selection.width - 2 * inset)
-            if option.values and option.enabled:
-                text("‹", 32, (selection.left + 19, selection.centery), anchor="center")
-                text("›", 32, (selection.right - 19, selection.centery), anchor="center")
+                 max_width=targets[0].x - row.x - 29)
+            for index, selection in enumerate(targets):
+                label = key_label(preferences.bindings.key((option.name, index))) if control else (
+                    self.value_label(option, preferences)
+                )
+                focused = option.name == self.focus and (not control or index == self.slot)
+                if option.enabled:
+                    box(selection, colors.panel, focus if focused else colors.button_border)
+                arrows = option.values and option.enabled
+                inset = 37 if arrows else 10
+                text(label, 25, selection.center, anchor="center", max_width=selection.width - 2 * inset)
+                if arrows:
+                    text("‹", 32, (selection.left + 19, selection.centery), anchor="center")
+                    text("›", 32, (selection.right - 19, selection.centery), anchor="center")
 
         notice = self.notice
         if self.category == "Audio":
             text("Audio controls will appear when the game has sound.", 25,
                  (content.x, content.y + 8), max_width=content.width)
         elif self.category == "Controls":
-            notice = notice or "Enter / Space confirms · Esc goes back · Tab moves focus"
+            notice = notice or "Enter and Esc always work · Tab moves between controls"
         elif self.category == "Display" and preferences.fullscreen:
             notice = notice or "Window size is available in Windowed mode."
         if notice:
@@ -314,13 +402,13 @@ class SettingsScreen:
         for name, rect in footer.items():
             if name == "reset" and not self.reset_available():
                 continue
-            primary = name == "back"
+            primary = name == RETURN_BUTTON
             box(rect, colors.primary_button if primary else colors.button,
                 focus if self.focus == name else colors.button_border)
             label = "Back" if primary else f"Restore {self.category} Defaults"
             text(label, 27, rect.center, colors.primary_text if primary else colors.button_text,
                  "center", rect.width - 20)
-        if seconds is not None or self.conflict:
+        if seconds is not None or self.capture:
             shade = pygame.Surface(size, pygame.SRCALPHA)
             shade.fill((20, 14, 25, 145))
             panel.blit(shade, (0, 0))
@@ -330,16 +418,28 @@ class SettingsScreen:
             if seconds is not None:
                 heading, message = "Keep these display settings?", f"Reverting in {seconds} seconds"
                 labels = ("Keep Changes", "Revert")
+                focused = self.dialog_focus
+            elif self.conflict:
+                owner, key, previous = self.conflict
+                heading = "This key is already assigned"
+                message = f"{key_label(key)} controls {MENU_ACTIONS[owner[0]].label}."
+                labels = ("Swap Keys" if previous is not None else "Move Key", "Cancel")
+                focused = self.dialog_focus
             else:
-                _, key, other = self.conflict
-                heading, message = "This key is already assigned", f"{pygame.key.name(key).title()} controls {CONTROL_LABELS[other]}."
-                labels = ("Swap Keys", "Cancel")
+                action, slot = self.capture
+                heading = f"Press a key for {MENU_ACTIONS[action].label}"
+                message = self.notice or ("Primary binding" if slot == 0 else "Alternate binding")
+                can_clear = (preferences.bindings.key(self.capture) is not None
+                             and preferences.bindings.can_clear(self.capture))
+                labels = ("Clear Binding" if can_clear else "", "Cancel")
+                focused = 1
             text(heading, 34, (card.centerx, card.y + 43), anchor="center", max_width=430)
             text(message, 24, (card.centerx, card.y + 83), anchor="center", max_width=430)
             for index, (rect, label) in enumerate(zip(self.dialog_buttons(size), labels)):
-                box(rect, colors.primary_button if index == 0 else colors.button,
-                    focus if index == self.dialog_focus else colors.button_border)
-                text(label, 26, rect.center, anchor="center", max_width=rect.width - 16)
+                if label:
+                    box(rect, colors.primary_button if index == focused else colors.button,
+                        focus if index == focused else colors.button_border)
+                    text(label, 26, rect.center, anchor="center", max_width=rect.width - 16)
         pygame.draw.rect(panel, colors.panel_border, panel.get_rect(),
                          width=max(1, theme.layout.panel_border_width), border_radius=theme.layout.panel_radius)
         corners = pygame.Surface(size, pygame.SRCALPHA)
