@@ -57,9 +57,7 @@ class Application:
         self.preferences = replace(loaded, window_size=self.windowed_size)
         self.preview = None
         self.settings_origin = Screen.TITLE
-        pygame.display.set_mode(self.windowed_size, pygame.RESIZABLE)
-        # Pygame 2.6.1's SDL event handling borrows this Python reference.
-        self.window = Window.from_display_module()
+        self.window = None
         try:
             self.update_window_mode(self.windowed_size, self.preferences.fullscreen)
         except pygame.error:
@@ -88,6 +86,10 @@ class Application:
         self.attach_resize_hook(fullscreen)
 
     def update_window_mode(self, size, fullscreen):
+        if self.window is None:
+            pygame.display.set_mode(size, pygame.RESIZABLE)
+            # Pygame 2.6.1's SDL event handling borrows this Python reference.
+            self.window = Window.from_display_module()
         if fullscreen:
             if not pygame.display.is_fullscreen():
                 self.window.set_fullscreen(desktop=True)
