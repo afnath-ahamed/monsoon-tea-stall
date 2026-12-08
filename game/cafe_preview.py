@@ -65,7 +65,8 @@ class CafePreview:
         first_line, _, last_word = self.title.rpartition(" ")
         title = text(first_line or last_word, 67, pygame.Rect(37, 22, 355, 66), TITLE_COLOR, font_path=TITLE_FONT)
         if first_line:
-            text(last_word, 67, pygame.Rect(37, 75, 355, 66), TITLE_COLOR, font_path=TITLE_FONT)
+            text(last_word, 67, pygame.Rect(title.left, 75, title.width, 66), TITLE_COLOR,
+                 right=True, font_path=TITLE_FONT)
         layer.blit(self.sign, self.sign.get_rect(midleft=(title.right + 15, 77)))
 
         list_area = pygame.Rect(35, 160, 441, 440)
