@@ -39,23 +39,28 @@ class CafePreview:
         colors = self.theme.palette
         font_file = self.theme.typography.font_file
 
-        def text(label, size, rect, color=colors.heading_text, right=False):
+        def text(label, size, rect, color=colors.heading_text, *, right=False, bold=False):
             pixels = round(size * text_scale / 100)
-            if pixels not in self.fonts:
-                self.fonts[pixels] = pygame.font.Font(str(font_file) if font_file else None, pixels)
-            rendered = self.fonts[pixels].render(label, True, color)
+            key = pixels, bold
+            if key not in self.fonts:
+                font = pygame.font.Font(str(font_file) if font_file else None, pixels)
+                font.set_bold(bold)
+                self.fonts[key] = font
+            rendered = self.fonts[key].render(label, True, color)
             fit = min(1, rect.width / max(1, rendered.get_width()), rect.height / rendered.get_height())
             if fit < 1:
                 size = (max(1, round(rendered.get_width() * fit)), max(1, round(rendered.get_height() * fit)))
                 rendered = pygame.transform.smoothscale(rendered, size)
             anchor = {"midright": rect.midright} if right else {"midleft": rect.midleft}
-            layer.blit(rendered, rendered.get_rect(**anchor))
+            bounds = rendered.get_rect(**anchor)
+            layer.blit(rendered, bounds)
+            return bounds
 
-        first_line, _, last_word = self.title.rpartition(" ")
-        text(first_line or last_word, 57, pygame.Rect(37, 27, 382, 63))
+        first_line, _, last_word = self.title.upper().rpartition(" ")
+        title = text(first_line or last_word, 67, pygame.Rect(37, 23, 355, 64), bold=True)
         if first_line:
-            text(last_word, 56, pygame.Rect(37, 80, 382, 53))
-        self.draw_sign(layer)
+            text(last_word, 67, pygame.Rect(37, 76, title.width, 60), right=True, bold=True)
+        self.draw_sign(layer, title.right + 15)
 
         list_area = pygame.Rect(35, 160, 441, 440)
         pygame.draw.rect(layer, colors.panel, list_area, border_radius=19)
@@ -81,15 +86,21 @@ class CafePreview:
         return layer
 
     @staticmethod
-    def draw_sign(layer):
+    def draw_sign(layer, x):
         ink = "#4b303b"
-        pygame.draw.line(layer, ink, (433, 32), (433, 119), 6)
-        pygame.draw.line(layer, ink, (433, 38), (474, 38), 5)
-        pygame.draw.line(layer, ink, (446, 39), (446, 54), 3)
-        pygame.draw.line(layer, ink, (469, 39), (469, 54), 3)
-        board = pygame.Rect(438, 52, 39, 52)
-        pygame.draw.rect(layer, "#9b4e39", board, border_radius=6)
-        pygame.draw.rect(layer, ink, board, width=2, border_radius=6)
-        pygame.draw.polygon(layer, "#fff1d9", ((449, 86), (450, 76), (461, 67),
-                                                (468, 66), (465, 78), (455, 87)))
-        pygame.draw.line(layer, "#fff1d9", (448, 91), (459, 77), 2)
+        cream = "#fff1d9"
+        post = pygame.Rect(x, 16, 11, 126)
+        pygame.draw.rect(layer, "#bf8661", post, border_radius=5)
+        pygame.draw.rect(layer, ink, post, width=3, border_radius=5)
+        pygame.draw.line(layer, ink, (post.centerx, 36), (x + 52, 36), 5)
+        pygame.draw.line(layer, ink, (post.centerx, 114), (x + 52, 114), 5)
+        board = pygame.Rect(x + 15, 27, 45, 96)
+        pygame.draw.rect(layer, "#be4030", board, border_radius=7)
+        pygame.draw.rect(layer, ink, board, width=3, border_radius=7)
+        pygame.draw.polygon(layer, cream, ((x + 26, 68), (x + 29, 55), (x + 39, 48),
+                                          (x + 50, 45), (x + 46, 58), (x + 35, 68)))
+        pygame.draw.line(layer, cream, (x + 25, 73), (x + 40, 56), 2)
+        pygame.draw.arc(layer, cream, (x + 42, 89, 10, 12), -1.55, 1.6, 2)
+        pygame.draw.rect(layer, cream, (x + 26, 87, 19, 15), border_bottom_left_radius=5,
+                         border_bottom_right_radius=5)
+        pygame.draw.line(layer, cream, (x + 25, 106), (x + 48, 106), 2)
