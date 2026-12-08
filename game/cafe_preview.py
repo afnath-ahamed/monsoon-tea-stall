@@ -43,7 +43,7 @@ def draw_dash_line(surface, color, start, end):
                          start + step * min(offset + 7, length), width=3)
 
 
-def load_scene_strip(filename, width):
+def load_scene_artwork(filename, width):
     image = pygame.image.load(PROJECT_ROOT / "assets" / filename).convert_alpha()
     artwork = image.subsurface(image.get_bounding_rect(min_alpha=24))
     height = round(width * artwork.get_height() / artwork.get_width())
@@ -65,9 +65,11 @@ class CafePreview:
             pygame.image.load(PROJECT_ROOT / "assets" / "cafe-scene-background.png").convert(),
             self.scene_area.size,
         )
-        self.canopy = load_scene_strip("cafe-leaf-canopy.png", self.scene_area.width)
-        self.floor = load_scene_strip("cafe-floor-strip.png", self.scene_area.width)
+        self.canopy = load_scene_artwork("cafe-leaf-canopy.png", self.scene_area.width)
+        self.floor = load_scene_artwork("cafe-floor-strip.png", self.scene_area.width)
         self.floor_rect = self.floor.get_rect(bottomleft=(0, self.scene_area.height))
+        self.stall = load_scene_artwork("cafe-stall.png", round(self.scene_area.width * 0.52))
+        self.stall_rect = self.stall.get_rect(midbottom=(self.scene_area.width // 2, self.floor_rect.top))
         self.scene = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         self.scene_mask = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         pygame.draw.rect(self.scene_mask, "white", self.scene_mask.get_rect(), border_radius=18)
@@ -80,6 +82,7 @@ class CafePreview:
 
     def draw_scene(self):
         self.scene.blit(self.backdrop, (0, 0))
+        self.scene.blit(self.stall, self.stall_rect)
         self.leaves.draw(self.scene)
         self.scene.blit(self.canopy, (0, 0))
         self.scene.blit(self.floor, self.floor_rect)
