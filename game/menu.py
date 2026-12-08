@@ -90,11 +90,11 @@ class Menu:
         area, buttons = self.layout(size, fullscreen)
         if event.type == pygame.KEYDOWN:
             bindings = self.preferences.bindings
-            if event.key in (bindings.up, bindings.down):
-                self.focus = (self.focus + (1 if event.key == bindings.down else -1)) % len(buttons)
-            elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+            if bindings.matches("up", event.key) or bindings.matches("down", event.key):
+                self.focus = (self.focus + (1 if bindings.matches("down", event.key) else -1)) % len(buttons)
+            elif bindings.matches("confirm", event.key):
                 return buttons[self.focus][1]
-            elif event.key == pygame.K_ESCAPE:
+            elif bindings.matches("back", event.key):
                 return Action.QUIT if self.screen is Screen.TITLE else Action.BACK
         elif event.type == pygame.MOUSEMOTION or (
             event.type == pygame.MOUSEBUTTONDOWN and event.button == 1

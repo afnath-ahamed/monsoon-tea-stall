@@ -24,8 +24,11 @@ game screen. The game screen currently shows the leaf-pattern background.
 - **Audio** shows the status of audio support. Volume controls will appear once
   audio is connected.
 - **Accessibility** adjusts UI scale, text size, and the contrast of focus outlines.
-- **Controls** rebinds menu movement and value adjustment. Enter or Space confirms,
-  Escape goes back, and Tab changes focus.
+- **Controls** rebinds menu navigation, value adjustment, Confirm, and Back.
+  Select a primary or alternate slot and press a key. Use **Clear Binding** or
+  **Cancel** in the prompt as needed. Conflicts offer a swap or move when the
+  other action can keep a usable key. Enter and Escape are always available,
+  and Tab changes focus.
 
 Display mode, a chosen window preset, accessibility, and bindings save to your
 user preferences. Drag resizing only affects the current session. Restore Defaults
@@ -43,6 +46,10 @@ your user account.
 transitions, `game/menu.py` handles menu drawing and input, and
 `game/config.py` loads the project defaults. Images live in `assets/`
 and automated checks in `tests/`.
+
+`game/controls.py` defines the actions and default bindings. Screen input calls
+`bindings.matches(action, key)` so a saved remap changes behavior as well as
+the label in Settings. Add new actions here when their gameplay behavior exists.
 
 Edit `theme.toml` to customize the menu palette, button and focus borders,
 font sizes, and layout in logical pixels. To use your own font, put the font
