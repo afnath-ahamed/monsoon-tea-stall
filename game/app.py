@@ -5,7 +5,6 @@ from math import ceil
 import pygame
 from pygame._sdl2 import Window
 
-from .cafe import CafeScene
 from .config import load_settings, load_theme
 from .menu import Action, Menu, Screen
 from .preferences import Preferences, load_preferences, preferences_path, save_preferences
@@ -68,7 +67,10 @@ class Application:
         pygame.display.set_caption(settings.title)
         image = pygame.image.load(str(settings.background)).convert()
         self.menu = Menu(settings.title, image, fit_background, theme)
-        self.cafe = CafeScene(settings.title, theme)
+        self.game_image = image
+        if settings.game_background is not None:
+            self.game_image = pygame.image.load(str(settings.game_background)).convert()
+        self.game_frame = None
         self.menu.use_preferences(self.preferences)
         sizes = {value for value in WINDOW_PRESETS if fit_window_size(value, self.desktop) == value}
         sizes.update((self.windowed_size, default_size))
@@ -163,12 +165,9 @@ class Application:
 
     def draw_frame(self, size):
         if self.menu.screen is Screen.GAME:
-            frame = self.menu.draw(size, self.preferences.fullscreen)
-            area, buttons = self.menu.layout(size, self.preferences.fullscreen)
-            button_top = area.y + buttons[0][2].top
-            viewport = pygame.Rect(16, 16, max(0, size[0] - 32), max(0, button_top - 28))
-            self.cafe.draw(frame, viewport, self.preferences)
-            return frame
+            if self.game_frame is None or self.game_frame.get_size() != size:
+                self.game_frame = fit_background(self.game_image, size)
+            return self.game_frame
         if self.menu.screen is not Screen.SETTINGS:
             return self.menu.draw(size, self.preferences.fullscreen)
         frame = self.menu.background_frame(size)
@@ -188,6 +187,10 @@ class Application:
     def handle(self, event, size, now):
         if event.type == pygame.QUIT:
             return False
+        if self.menu.screen is Screen.GAME:
+            if event.type == pygame.KEYDOWN and self.preferences.bindings.matches("back", event.key):
+                self.menu.show(Screen.TITLE)
+            return True
         if self.menu.screen is Screen.SETTINGS:
             preferences = self.preview.preferences if self.preview else self.preferences
             command = self.settings.handle(event, size, preferences, self.preview is not None)

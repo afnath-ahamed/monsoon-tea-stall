@@ -84,18 +84,27 @@ class MenuTests(unittest.TestCase):
     def test_startup_and_screen_switching_with_display_change(self):
         frames = []
         original_draw = app.Application.draw_frame
+        settings = app.load_settings()
+        click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(0, 0), button=1)
 
         def record(application, size):
             preview = application.preview
             frames.append((application.menu.screen, bool(preview), application.preferences.fullscreen))
-            assert pygame.display.get_caption()[0] == app.load_settings().title
-            return original_draw(application, size)
+            self.assertEqual(pygame.display.get_caption()[0], settings.title)
+            frame = original_draw(application, size)
+            if application.menu.screen is Screen.GAME:
+                image = pygame.image.load(settings.game_background).convert()
+                expected = app.fit_background(image, size)
+                self.assertEqual(pygame.image.tobytes(frame, "RGB"), pygame.image.tobytes(expected, "RGB"))
+                area, buttons = application.menu.layout(size, application.preferences.fullscreen)
+                click.pos = buttons[0][2].move(area.topleft).center
+            return frame
 
         enter = key(pygame.K_RETURN)
         escape = key(pygame.K_ESCAPE)
         right = key(pygame.K_RIGHT)
         events = [[], [key(pygame.K_DOWN), enter], [right], [escape], [right], [enter],
-                  [escape], [enter], [escape], [escape]]
+                  [escape], [enter], [click], [escape], [escape]]
         with TemporaryDirectory() as directory:
             preference_file = Path(directory) / "preferences.json"
             with (
@@ -111,5 +120,6 @@ class MenuTests(unittest.TestCase):
             (Screen.TITLE, False, False), (Screen.SETTINGS, False, False),
             (Screen.SETTINGS, True, False), (Screen.SETTINGS, False, False),
             (Screen.SETTINGS, True, False), (Screen.SETTINGS, False, True),
-            (Screen.TITLE, False, True), (Screen.GAME, False, True), (Screen.TITLE, False, True),
+            (Screen.TITLE, False, True), (Screen.GAME, False, True),
+            (Screen.GAME, False, True), (Screen.TITLE, False, True),
         ])

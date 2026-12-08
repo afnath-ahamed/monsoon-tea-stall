@@ -15,8 +15,7 @@ python main.py
 
 The title screen has **Start Game**, **Settings**, and **Quit**. Use the mouse or
 use the arrow keys and Enter. Escape returns to the title from Settings or the
-game screen. Start Game opens a visual café preview with an illustrated kiosk,
-a yen balance, and an upgrade list. The balance and prices are sample values.
+game screen. Start Game currently displays the burgundy background by itself.
 
 ## Settings
 
@@ -38,7 +37,8 @@ user preferences. Drag resizing only affects the current session. Restore Defaul
 applies to the selected category.
 
 Edit `settings.toml` to change the window title, starting size, or background
-image. The image path is relative to the settings file. The background keeps its
+images. Use `background` for the menus and `game_background` for the game screen.
+Image paths are relative to the settings file. Each background keeps its
 proportions as the window changes size, including while you drag a window edge
 on Windows. The display mode you choose in Settings is saved separately for
 your user account.
@@ -46,7 +46,7 @@ your user account.
 ## Project layout
 
 `main.py` launches the game. `game/app.py` handles the window and screen
-transitions, `game/menu.py` handles menu drawing and input, `game/cafe.py` draws the café screen, and
+transitions, `game/menu.py` handles menu drawing and input, and
 `game/config.py` loads the project defaults. Images live in `assets/`
 and automated checks in `tests/`.
 
