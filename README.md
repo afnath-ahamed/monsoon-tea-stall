@@ -15,7 +15,8 @@ python main.py
 
 The title screen has **Start Game**, **Settings**, and **Quit**. Use the mouse or
 use the arrow keys and Enter. Escape returns to the title from Settings or the
-game screen. The game screen currently shows the leaf-pattern background.
+game screen. Start Game opens a visual café preview with an illustrated kiosk,
+a yen balance, and an upgrade list. The balance and prices are sample values.
 
 ## Settings
 
@@ -45,7 +46,7 @@ your user account.
 ## Project layout
 
 `main.py` launches the game. `game/app.py` handles the window and screen
-transitions, `game/menu.py` handles menu drawing and input, and
+transitions, `game/menu.py` handles menu drawing and input, `game/cafe.py` draws the café screen, and
 `game/config.py` loads the project defaults. Images live in `assets/`
 and automated checks in `tests/`.
 

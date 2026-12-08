@@ -5,6 +5,7 @@ from math import ceil
 import pygame
 from pygame._sdl2 import Window
 
+from .cafe import CafeScene
 from .config import load_settings, load_theme
 from .menu import Action, Menu, Screen
 from .preferences import Preferences, load_preferences, preferences_path, save_preferences
@@ -67,6 +68,7 @@ class Application:
         pygame.display.set_caption(settings.title)
         image = pygame.image.load(str(settings.background)).convert()
         self.menu = Menu(settings.title, image, fit_background, theme)
+        self.cafe = CafeScene(settings.title, theme)
         self.menu.use_preferences(self.preferences)
         sizes = {value for value in WINDOW_PRESETS if fit_window_size(value, self.desktop) == value}
         sizes.update((self.windowed_size, default_size))
@@ -160,6 +162,13 @@ class Application:
         return False
 
     def draw_frame(self, size):
+        if self.menu.screen is Screen.GAME:
+            frame = self.menu.draw(size, self.preferences.fullscreen)
+            area, buttons = self.menu.layout(size, self.preferences.fullscreen)
+            button_top = area.y + buttons[0][2].top
+            viewport = pygame.Rect(16, 16, max(0, size[0] - 32), max(0, button_top - 28))
+            self.cafe.draw(frame, viewport, self.preferences)
+            return frame
         if self.menu.screen is not Screen.SETTINGS:
             return self.menu.draw(size, self.preferences.fullscreen)
         frame = self.menu.background_frame(size)
