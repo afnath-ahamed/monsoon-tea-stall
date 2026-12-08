@@ -1,0 +1,36 @@
+# Colors use hexadecimal RGB. Sizes below use logical pixels before scaling.
+[palette]
+heading_text = "#30273d"
+button_text = "#30273d"
+primary_text = "#30273d"
+panel = "#fffaf0"
+panel_border = "#bc9980"
+button = "#fff5e6"
+primary_button = "#efb16a"
+button_border = "#ccb19a"
+focus_border = "#a66238"
+
+[typography]
+font_file = "" # Empty uses Pygame's bundled font. Paths are relative to this file.
+heading_size = 49
+button_size = 32
+
+[layout]
+panel_width = 460
+title_height = 390
+settings_height = 324
+horizontal_margin = 30
+vertical_margin = 35
+max_scale = 1.15
+heading_y = 82
+button_top = 136
+button_width = 308
+button_height = 52
+button_gap = 14
+game_button_bottom = 14
+game_bottom_margin = 16
+panel_border_width = 3
+panel_radius = 21
+button_border_width = 1
+focus_border_width = 3
+button_radius = 13

@@ -3,7 +3,7 @@ from functools import partial
 
 import pygame
 
-from .config import load_settings
+from .config import load_settings, load_theme
 from .menu import Action, Menu, Screen
 from .preferences import load_fullscreen, preferences_path, save_fullscreen
 
@@ -27,6 +27,7 @@ def fit_background(image, window_size):
 
 def main():
     settings = load_settings()
+    theme = load_theme()
     choices = preferences_path(settings.game_id)
     fullscreen = load_fullscreen(choices)
     windowed_size = settings.size
@@ -36,7 +37,7 @@ def main():
         fullscreen = open_window(windowed_size, fullscreen)
         pygame.display.set_caption(settings.title)
         image = pygame.image.load(str(settings.background)).convert()
-        menu = Menu(settings.title, image, fit_background)
+        menu = Menu(settings.title, image, fit_background, theme)
         while True:
             draw_frame = partial(menu.draw, fullscreen=fullscreen)
             live_resize = nullcontext()
