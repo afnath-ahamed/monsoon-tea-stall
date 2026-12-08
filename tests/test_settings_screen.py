@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import DEFAULT, call, patch
 
 import pygame
+from pygame._sdl2 import Window
 
 from game import app
 from game.config import load_settings, load_theme
@@ -223,6 +224,24 @@ class SettingsTests(unittest.TestCase):
                     self.assertEqual(load_preferences(path, application.defaults), application.defaults)
                     application.handle(key(pygame.K_ESCAPE), size, 10_201)
                     self.assertEqual(application.menu.screen, Screen.GAME)
+            finally:
+                pygame.quit()
+
+    def test_fullscreen_uses_the_existing_window_and_restores_the_selected_size(self):
+        with patch.dict("os.environ", {"SDL_VIDEODRIVER": "dummy"}):
+            pygame.display.init()
+            try:
+                with patch.object(pygame.display, "set_mode", wraps=pygame.display.set_mode) as initialize:
+                    app.open_window((640, 360), False)
+                    window_id = Window.from_display_module().id
+                    app.open_window((640, 360), True)
+                    self.assertTrue(pygame.display.is_fullscreen())
+                    self.assertEqual(Window.from_display_module().id, window_id)
+                    app.open_window((800, 450), False)
+                    self.assertFalse(pygame.display.is_fullscreen())
+                    self.assertEqual(Window.from_display_module().id, window_id)
+                    self.assertEqual(pygame.display.get_surface().get_size(), (800, 450))
+                    initialize.assert_called_once_with((640, 360), pygame.RESIZABLE)
             finally:
                 pygame.quit()
 
