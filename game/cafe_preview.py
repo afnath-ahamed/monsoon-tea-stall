@@ -5,6 +5,9 @@ import pygame
 from .config import PROJECT_ROOT
 
 
+TITLE_FONT = PROJECT_ROOT / "assets" / "LilitaOne-Regular.ttf"
+
+
 UPGRADES = (
     ("Hand Mill", "Grind beans fresh for each cup", 180),
     ("Linen Awning", "Shade the serving counter", 440),
@@ -39,13 +42,11 @@ class CafePreview:
         colors = self.theme.palette
         font_file = self.theme.typography.font_file
 
-        def text(label, size, rect, color=colors.heading_text, *, right=False, bold=False):
+        def text(label, size, rect, color=colors.heading_text, *, right=False, font_path=font_file):
             pixels = round(size * text_scale / 100)
-            key = pixels, bold
+            key = pixels, font_path
             if key not in self.fonts:
-                font = pygame.font.Font(str(font_file) if font_file else None, pixels)
-                font.set_bold(bold)
-                self.fonts[key] = font
+                self.fonts[key] = pygame.font.Font(str(font_path) if font_path else None, pixels)
             rendered = self.fonts[key].render(label, True, color)
             fit = min(1, rect.width / max(1, rendered.get_width()), rect.height / rendered.get_height())
             if fit < 1:
@@ -57,9 +58,9 @@ class CafePreview:
             return bounds
 
         first_line, _, last_word = self.title.upper().rpartition(" ")
-        title = text(first_line or last_word, 67, pygame.Rect(37, 23, 355, 64), bold=True)
+        title = text(first_line or last_word, 67, pygame.Rect(37, 23, 355, 64), font_path=TITLE_FONT)
         if first_line:
-            text(last_word, 67, pygame.Rect(37, 76, title.width, 60), right=True, bold=True)
+            text(last_word, 67, pygame.Rect(37, 76, title.width, 60), right=True, font_path=TITLE_FONT)
         self.draw_sign(layer, title.right + 15)
 
         list_area = pygame.Rect(35, 160, 441, 440)
