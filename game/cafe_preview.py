@@ -39,7 +39,7 @@ class CafePreview:
         self.sign = pygame.transform.smoothscale(sign.subsurface(sign_bounds), sign_size)
         self.scene_rect = pygame.Rect(515, 26, 553, 659)
         self.art = fit_background(
-            pygame.image.load(PROJECT_ROOT / "assets" / "autumn-kiosk.png").convert(),
+            pygame.image.load(PROJECT_ROOT / "assets" / "cafe-scene-background.png").convert(),
             self.scene_rect.inflate(-10, -10).size,
         ).convert_alpha()
         mask = pygame.Surface(self.art.get_size(), pygame.SRCALPHA)
