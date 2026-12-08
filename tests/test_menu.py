@@ -7,7 +7,7 @@ import pygame
 
 from game import app
 from game.config import PROJECT_ROOT, load_theme
-from game.game_screen import PANEL_EDGE, panel_geometry
+from game.game_screen import PANEL_BORDER, PANEL_EDGE, panel_geometry
 from game.menu import Action, Menu, Screen
 from game.preferences import Preferences, load_preferences, save_preferences
 
@@ -100,10 +100,15 @@ class MenuTests(unittest.TestCase):
                 self.assertEqual(frame.get_at(panel.midtop), pygame.Color(PANEL_EDGE))
                 shadow_edge = (panel.right + round(15 * scale) - 1, panel.centery)
                 self.assertEqual(frame.get_at(shadow_edge), pygame.Color(PANEL_EDGE))
-                border = max(1, round(6 * scale))
-                paper = app.fit_background(application.game_screen.leaf_pattern,
-                                           panel.inflate(-2 * border, -2 * border).size)
-                self.assertEqual(frame.get_at(panel.center), paper.get_at(paper.get_rect().center))
+                border = max(1, round(PANEL_BORDER * scale))
+                inner = panel.inflate(-2 * border, -2 * border)
+                paper = app.fit_background(application.game_screen.leaf_pattern, inner.size)
+                preview = application.game_screen.preview
+                gap = (round(494 * inner.width / preview.size[0]), inner.height // 2)
+                self.assertEqual(frame.get_at((inner.x + gap[0], inner.y + gap[1])), paper.get_at(gap))
+                art_x, art_y = preview.scene_rect.center
+                art = (round(art_x * inner.width / preview.size[0]), round(art_y * inner.height / preview.size[1]))
+                self.assertNotEqual(frame.get_at((inner.x + art[0], inner.y + art[1])), paper.get_at(art))
                 area, buttons = application.menu.layout(size, application.preferences.fullscreen)
                 click.pos = buttons[0][2].move(area.topleft).center
             return frame

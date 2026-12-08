@@ -71,7 +71,7 @@ class Application:
         game_background = image
         if settings.game_background is not None:
             game_background = pygame.image.load(str(settings.game_background)).convert()
-        self.game_screen = GameScreen(game_background, image, fit_background)
+        self.game_screen = GameScreen(game_background, image, fit_background, settings.title, theme)
         self.menu.use_preferences(self.preferences)
         sizes = {value for value in WINDOW_PRESETS if fit_window_size(value, self.desktop) == value}
         sizes.update((self.windowed_size, default_size))
@@ -166,7 +166,7 @@ class Application:
 
     def draw_frame(self, size):
         if self.menu.screen is Screen.GAME:
-            return self.game_screen.draw(size)
+            return self.game_screen.draw(size, self.preferences.text_scale)
         if self.menu.screen is not Screen.SETTINGS:
             return self.menu.draw(size, self.preferences.fullscreen)
         frame = self.menu.background_frame(size)
