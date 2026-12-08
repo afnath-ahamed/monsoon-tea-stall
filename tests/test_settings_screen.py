@@ -7,7 +7,6 @@ import unittest
 from unittest.mock import DEFAULT, call, patch
 
 import pygame
-from pygame._sdl2 import Window
 
 from game import app
 from game.config import load_settings, load_theme
@@ -228,20 +227,27 @@ class SettingsTests(unittest.TestCase):
                 pygame.quit()
 
     def test_fullscreen_uses_the_existing_window_and_restores_the_selected_size(self):
-        with patch.dict("os.environ", {"SDL_VIDEODRIVER": "dummy"}):
+        with TemporaryDirectory() as directory, patch.dict("os.environ", {"SDL_VIDEODRIVER": "dummy"}):
+            path = Path(directory) / "preferences.json"
             pygame.display.init()
+            pygame.font.init()
             try:
-                with patch.object(pygame.display, "set_mode", wraps=pygame.display.set_mode) as initialize:
-                    app.open_window((640, 360), False)
-                    window_id = Window.from_display_module().id
-                    app.open_window((640, 360), True)
+                with (
+                    ExitStack() as hook,
+                    patch.object(pygame.display, "set_mode", wraps=pygame.display.set_mode) as initialize,
+                ):
+                    application = app.Application(load_settings(), load_theme(), path, hook)
+                    window = application.window
+                    initial_size = window.size
+                    self.assertTrue(any(getattr(event, "window", None) is window for event in pygame.event.get()))
+                    application.set_display(initial_size, True)
                     self.assertTrue(pygame.display.is_fullscreen())
-                    self.assertEqual(Window.from_display_module().id, window_id)
-                    app.open_window((800, 450), False)
+                    pygame.event.get()
+                    application.set_display((800, 450), False)
                     self.assertFalse(pygame.display.is_fullscreen())
-                    self.assertEqual(Window.from_display_module().id, window_id)
                     self.assertEqual(pygame.display.get_surface().get_size(), (800, 450))
-                    initialize.assert_called_once_with((640, 360), pygame.RESIZABLE)
+                    self.assertTrue(any(getattr(event, "window", None) is window for event in pygame.event.get()))
+                    initialize.assert_called_once_with(initial_size, pygame.RESIZABLE)
             finally:
                 pygame.quit()
 

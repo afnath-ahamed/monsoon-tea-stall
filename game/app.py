@@ -38,22 +38,6 @@ def fit_window_size(size, desktop):
     return tuple(max(1, int(dimension * scale)) for dimension in size)
 
 
-def open_window(size, fullscreen):
-    if pygame.display.get_surface() is None:
-        pygame.display.set_mode(size, pygame.RESIZABLE)
-
-    window = Window.from_display_module()
-    if fullscreen:
-        if not pygame.display.is_fullscreen():
-            # Keep the desktop video mode and the existing SDL window.
-            window.set_fullscreen(desktop=True)
-    else:
-        if pygame.display.is_fullscreen():
-            window.set_windowed()
-        if window.size != size:
-            window.size = size
-
-
 @dataclass(frozen=True)
 class DisplayPreview:
     preferences: Preferences
@@ -73,12 +57,13 @@ class Application:
         self.preferences = replace(loaded, window_size=self.windowed_size)
         self.preview = None
         self.settings_origin = Screen.TITLE
+        self.window = None
         try:
-            open_window(self.windowed_size, self.preferences.fullscreen)
+            self.update_window_mode(self.windowed_size, self.preferences.fullscreen)
         except pygame.error:
             self.preferences = replace(self.preferences, fullscreen=False, window_size=default_size)
             self.windowed_size = default_size
-            open_window(default_size, False)
+            self.update_window_mode(default_size, False)
         pygame.display.set_caption(settings.title)
         image = pygame.image.load(str(settings.background)).convert()
         self.menu = Menu(settings.title, image, fit_background, theme)
@@ -97,8 +82,22 @@ class Application:
 
     def set_display(self, size, fullscreen):
         self.resize_hook.close()
-        open_window(size, fullscreen)
+        self.update_window_mode(size, fullscreen)
         self.attach_resize_hook(fullscreen)
+
+    def update_window_mode(self, size, fullscreen):
+        if self.window is None:
+            pygame.display.set_mode(size, pygame.RESIZABLE)
+            # Pygame 2.6.1's SDL event handling borrows this Python reference.
+            self.window = Window.from_display_module()
+        if fullscreen:
+            if not pygame.display.is_fullscreen():
+                self.window.set_fullscreen(desktop=True)
+            return
+        if pygame.display.is_fullscreen():
+            self.window.set_windowed()
+        if self.window.size != size:
+            self.window.size = size
 
     def commit(self, preferences):
         self.preferences = preferences
