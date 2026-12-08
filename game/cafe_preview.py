@@ -19,6 +19,20 @@ UPGRADES = (
 )
 
 
+def foreground_mask(backdrop):
+    """Trace the foreground scallops on the logical café backdrop."""
+    silhouette = pygame.Surface(backdrop.get_size(), pygame.SRCALPHA)
+    # The foreground outline lies in this band. Limit the trace depth where
+    # its dark stroke meets a dark vertical line in the scenery behind it.
+    for x in range(backdrop.get_width()):
+        bottom = next((y for y in range(501, 438, -1) if backdrop.get_at((x, y)).r < 49), 501)
+        edge = bottom
+        while edge > max(439, bottom - 10) and backdrop.get_at((x, edge - 1)).r < 49:
+            edge -= 1
+        pygame.draw.line(silhouette, "white", (x, edge), (x, backdrop.get_height() - 1))
+    return pygame.mask.from_surface(silhouette)
+
+
 def draw_dash_line(surface, color, start, end):
     start = pygame.Vector2(start)
     direction = pygame.Vector2(end) - start
@@ -52,7 +66,7 @@ class CafePreview:
         self.scene = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         self.scene_mask = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         pygame.draw.rect(self.scene_mask, "white", self.scene_mask.get_rect(), border_radius=18)
-        self.leaves = FallingLeaves(self.scene_area.size)
+        self.leaves = FallingLeaves(self.scene_area.size, foreground_mask(self.backdrop))
         self.fonts = {}
         self.layer = None
         self.text_scale = None
