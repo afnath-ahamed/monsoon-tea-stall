@@ -4,6 +4,8 @@ from enum import Enum, auto
 
 import pygame
 
+from .preferences import Preferences
+
 
 class Screen(Enum):
     TITLE = auto()
@@ -15,7 +17,6 @@ class Action(Enum):
     START = auto()
     SETTINGS = auto()
     QUIT = auto()
-    DISPLAY = auto()
     BACK = auto()
 
 
@@ -25,6 +26,7 @@ class Menu:
         self.image = image
         self.fit_background = fit_background
         self.theme = theme
+        self.preferences = Preferences()
         self.screen = Screen.TITLE
         self.focus = 0
         self.background = None
@@ -37,13 +39,19 @@ class Menu:
         self.screen = screen
         self.focus = 0
 
+    def use_preferences(self, preferences):
+        if self.preferences.text_scale != preferences.text_scale:
+            typography = self.theme.typography
+            font_file = str(typography.font_file) if typography.font_file else None
+            scale = preferences.text_scale / 100
+            self.heading_font = pygame.font.Font(font_file, round(typography.heading_size * scale))
+            self.button_font = pygame.font.Font(font_file, round(typography.button_size * scale))
+        self.preferences = preferences
+
     def buttons(self, fullscreen):
         if self.screen is Screen.TITLE:
             return [("Start Game", Action.START), ("Settings", Action.SETTINGS),
                     ("Quit", Action.QUIT)]
-        if self.screen is Screen.SETTINGS:
-            mode = "Fullscreen" if fullscreen else "Windowed"
-            return [(f"Display · {mode}", Action.DISPLAY), ("Back", Action.BACK)]
         return [("Back to Title", Action.BACK)]
 
     def layout(self, size, fullscreen):
@@ -51,7 +59,7 @@ class Menu:
         scale = min(
             size[0] / (style.panel_width + 2 * style.horizontal_margin),
             size[1] / (max(style.title_height, style.settings_height) + 2 * style.vertical_margin),
-            style.max_scale,
+            style.max_scale * self.preferences.ui_scale / 100,
         )
         logical_height = style.settings_height if self.screen is Screen.SETTINGS else style.title_height
         area = pygame.Rect(0, 0, max(1, round(style.panel_width * scale)),
@@ -81,8 +89,9 @@ class Menu:
     def handle(self, event, size, fullscreen):
         area, buttons = self.layout(size, fullscreen)
         if event.type == pygame.KEYDOWN:
-            if event.key in (pygame.K_UP, pygame.K_DOWN):
-                self.focus = (self.focus + (1 if event.key == pygame.K_DOWN else -1)) % len(buttons)
+            bindings = self.preferences.bindings
+            if event.key in (bindings.up, bindings.down):
+                self.focus = (self.focus + (1 if event.key == bindings.down else -1)) % len(buttons)
             elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
                 return buttons[self.focus][1]
             elif event.key == pygame.K_ESCAPE:
@@ -99,10 +108,13 @@ class Menu:
                     break
         return None
 
-    def draw(self, size, fullscreen):
+    def background_frame(self, size):
         if self.background is None or self.background.get_size() != size:
             self.background = self.fit_background(self.image, size)
-        frame = self.background.copy()
+        return self.background.copy()
+
+    def draw(self, size, fullscreen):
+        frame = self.background_frame(size)
         area, buttons = self.layout(size, fullscreen)
         style = self.theme.layout
         palette = self.theme.palette
@@ -130,6 +142,8 @@ class Menu:
             fill = palette.primary_button if primary else palette.button
             pygame.draw.rect(panel, fill, rect, border_radius=radius)
             outline = palette.focus_border if focused else palette.button_border
+            if focused and self.preferences.high_contrast:
+                outline = self.theme.strong_focus
             logical_width = style.focus_border_width if focused else style.button_border_width
             width = round(logical_width * scale)
             if width:

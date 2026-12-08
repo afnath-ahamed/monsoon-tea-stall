@@ -14,6 +14,8 @@ class Settings:
     title: str
     size: tuple[int, int]
     background: Path
+    fullscreen: bool
+    frame_rate: int
 
 
 @dataclass(frozen=True)
@@ -77,16 +79,23 @@ class Theme:
     palette: Palette
     typography: Typography
     layout: MenuLayout
+    settings_row: str
+    settings_selected: str
+    strong_focus: str
 
 
 def load_settings(path: Path = PROJECT_ROOT / "settings.toml") -> Settings:
     with path.open("rb") as file:
-        game = tomllib.load(file)["game"]
+        data = tomllib.load(file)
+    game = data["game"]
+    display = data.get("display", {})
     return Settings(
         game_id=game["id"],
         title=game["title"],
         size=(game["width"], game["height"]),
         background=path.parent / game["background"],
+        fullscreen=display.get("fullscreen", False),
+        frame_rate=display.get("frame_rate", 60),
     )
 
 
@@ -94,6 +103,7 @@ def load_theme(path: Path = PROJECT_ROOT / "theme.toml") -> Theme:
     with path.open("rb") as file:
         theme = tomllib.load(file)
     typography = theme["typography"]
+    screen = theme.get("settings_screen", {})
     font_file = typography.get("font_file")
     return Theme(
         palette=Palette(**theme["palette"]),
@@ -103,4 +113,7 @@ def load_theme(path: Path = PROJECT_ROOT / "theme.toml") -> Theme:
             button_size=typography["button_size"],
         ),
         layout=MenuLayout(**theme["layout"]),
+        settings_row=screen.get("row", "#f8efe2"),
+        settings_selected=screen.get("selected", "#f8e1c1"),
+        strong_focus=screen.get("strong_focus", "#181321"),
     )

@@ -17,6 +17,20 @@ The title screen has **Start Game**, **Settings**, and **Quit**. Use the mouse o
 use the arrow keys and Enter. Escape returns to the title from Settings or the
 game screen. The game screen currently shows the leaf-pattern background.
 
+## Settings
+
+- **Display** selects window mode, window size, and frame rate. Confirm fullscreen
+  changes within 10 seconds or the previous mode returns.
+- **Audio** shows the status of audio support. Volume controls will appear once
+  audio is connected.
+- **Accessibility** adjusts UI scale, text size, and the contrast of focus outlines.
+- **Controls** rebinds menu movement and value adjustment. Enter or Space confirms,
+  Escape goes back, and Tab changes focus.
+
+Display mode, a chosen window preset, accessibility, and bindings save to your
+user preferences. Drag resizing only affects the current session. Restore Defaults
+applies to the selected category.
+
 Edit `settings.toml` to change the window title, starting size, or background
 image. The image path is relative to the settings file. The background keeps its
 proportions as the window changes size, including while you drag a window edge
