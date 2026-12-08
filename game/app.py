@@ -205,6 +205,7 @@ class Application:
 
         action = self.menu.handle(event, size, self.preferences.fullscreen)
         if action is Action.START:
+            self.game_screen.start(now)
             self.menu.show(Screen.GAME)
         elif action is Action.SETTINGS:
             self.open_settings()
@@ -228,7 +229,8 @@ class Application:
                     return
             screen = pygame.display.get_surface()
             seconds = None if not self.preview else ceil((self.preview.deadline - now) / 1000)
-            if all(screen.get_size()) and (redraw or events or seconds != last_seconds):
+            animating = self.menu.screen is Screen.GAME and self.game_screen.advance(now)
+            if all(screen.get_size()) and (redraw or events or animating or seconds != last_seconds):
                 screen.blit(self.draw_frame(screen.get_size()), (0, 0))
                 pygame.display.flip()
                 redraw = False

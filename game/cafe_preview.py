@@ -3,6 +3,7 @@
 import pygame
 
 from .config import PROJECT_ROOT
+from .falling_leaves import FallingLeaves
 
 
 TITLE_FONT = PROJECT_ROOT / "assets" / "Fredoka-Bold.ttf"
@@ -38,21 +39,30 @@ class CafePreview:
         sign_size = sign_bounds.fit(pygame.Rect(0, 0, 96, 118)).size
         self.sign = pygame.transform.smoothscale(sign.subsurface(sign_bounds), sign_size)
         self.scene_rect = pygame.Rect(515, 26, 553, 659)
-        self.art = fit_background(
+        self.scene_area = self.scene_rect.inflate(-10, -10)
+        self.backdrop = fit_background(
             pygame.image.load(PROJECT_ROOT / "assets" / "cafe-scene-background.png").convert(),
-            self.scene_rect.inflate(-10, -10).size,
-        ).convert_alpha()
+            self.scene_area.size,
+        )
         canopy = pygame.image.load(PROJECT_ROOT / "assets" / "cafe-leaf-canopy.png").convert_alpha()
         canopy = canopy.subsurface(canopy.get_bounding_rect(min_alpha=24))
-        scene_width = self.art.get_width()
+        scene_width = self.scene_area.width
         canopy_height = round(scene_width * canopy.get_height() / canopy.get_width())
-        self.art.blit(pygame.transform.smoothscale(canopy, (scene_width, canopy_height)), (0, 0))
-        mask = pygame.Surface(self.art.get_size(), pygame.SRCALPHA)
-        pygame.draw.rect(mask, "white", mask.get_rect(), border_radius=18)
-        self.art.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        self.canopy = pygame.transform.smoothscale(canopy, (scene_width, canopy_height))
+        self.scene = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
+        self.scene_mask = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
+        pygame.draw.rect(self.scene_mask, "white", self.scene_mask.get_rect(), border_radius=18)
+        self.leaves = FallingLeaves(self.scene_area.size)
         self.fonts = {}
         self.layer = None
         self.text_scale = None
+
+    def draw_scene(self):
+        self.scene.blit(self.backdrop, (0, 0))
+        self.leaves.draw(self.scene)
+        self.scene.blit(self.canopy, (0, 0))
+        self.scene.blit(self.scene_mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        return self.scene
 
     def draw(self, text_scale):
         if self.layer is not None and self.text_scale == text_scale:
@@ -114,7 +124,6 @@ class CafePreview:
 
         pygame.draw.rect(layer, colors.panel_border, self.scene_rect.inflate(12, 12), border_radius=27)
         pygame.draw.rect(layer, "#4b303b", self.scene_rect, border_radius=23)
-        layer.blit(self.art, self.scene_rect.inflate(-10, -10))
         self.layer = layer
         self.text_scale = text_scale
         return layer

@@ -15,7 +15,7 @@ python main.py
 
 The title screen has **Start Game**, **Settings**, and **Quit**. Use the mouse or
 use the arrow keys and Enter. Escape returns to the title from Settings or the
-game screen. Start Game displays a framed café preview with a burgundy scene backdrop,
+game screen. Start Game displays a framed café preview with falling leaves,
 sample upgrades, and a sample yen balance. The panel keeps its proportions as
 the window changes size.
 
