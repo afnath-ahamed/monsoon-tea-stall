@@ -5,7 +5,8 @@ import pygame
 from .config import PROJECT_ROOT
 
 
-TITLE_FONT = PROJECT_ROOT / "assets" / "LilitaOne-Regular.ttf"
+TITLE_FONT = PROJECT_ROOT / "assets" / "Fredoka-Bold.ttf"
+TITLE_COLOR = "#2e1524"
 
 
 UPGRADES = (
@@ -57,10 +58,10 @@ class CafePreview:
             layer.blit(rendered, bounds)
             return bounds
 
-        first_line, _, last_word = self.title.upper().rpartition(" ")
-        title = text(first_line or last_word, 67, pygame.Rect(37, 23, 355, 64), font_path=TITLE_FONT)
+        first_line, _, last_word = self.title.rpartition(" ")
+        title = text(first_line or last_word, 67, pygame.Rect(37, 22, 355, 66), TITLE_COLOR, font_path=TITLE_FONT)
         if first_line:
-            text(last_word, 67, pygame.Rect(37, 76, title.width, 60), right=True, font_path=TITLE_FONT)
+            text(last_word, 67, pygame.Rect(37, 75, 355, 66), TITLE_COLOR, font_path=TITLE_FONT)
         self.draw_sign(layer, title.right + 15)
 
         list_area = pygame.Rect(35, 160, 441, 440)
