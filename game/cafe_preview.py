@@ -42,6 +42,11 @@ class CafePreview:
             pygame.image.load(PROJECT_ROOT / "assets" / "cafe-scene-background.png").convert(),
             self.scene_rect.inflate(-10, -10).size,
         ).convert_alpha()
+        canopy = pygame.image.load(PROJECT_ROOT / "assets" / "cafe-leaf-canopy.png").convert_alpha()
+        canopy = canopy.subsurface(canopy.get_bounding_rect(min_alpha=24))
+        scene_width = self.art.get_width()
+        canopy_height = round(scene_width * canopy.get_height() / canopy.get_width())
+        self.art.blit(pygame.transform.smoothscale(canopy, (scene_width, canopy_height)), (0, 0))
         mask = pygame.Surface(self.art.get_size(), pygame.SRCALPHA)
         pygame.draw.rect(mask, "white", mask.get_rect(), border_radius=18)
         self.art.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
