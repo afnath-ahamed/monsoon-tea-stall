@@ -30,12 +30,30 @@ class GameScreen:
         self.preview = CafePreview(title, theme, fit_background, content_size)
         self.frame_key = None
         self.frame = None
+        self.scene_area = pygame.Rect(0, 0, 0, 0)
+        self.scene_base = None
+
+    def start(self, now):
+        self.preview.leaves.start(now)
+
+    def advance(self, now):
+        leaves = self.preview.leaves
+        was_visible = bool(leaves.leaves)
+        leaves.update(now)
+        return was_visible or bool(leaves.leaves)
 
     def draw(self, size, text_scale):
-        if self.frame_key == (size, text_scale):
-            return self.frame
+        if self.frame_key != (size, text_scale):
+            self.build_frame(size, text_scale)
+        if self.scene_base is not None:
+            scene = pygame.transform.smoothscale(self.preview.draw_scene(), self.scene_area.size)
+            self.frame.blit(self.scene_base, self.scene_area)
+            self.frame.blit(scene, self.scene_area)
+        return self.frame
 
+    def build_frame(self, size, text_scale):
         frame = self.fit_background(self.background, size)
+        self.scene_base = None
         panel, scale = panel_geometry(size)
         border = max(1, round(PANEL_BORDER * scale))
         inner = panel.inflate(-2 * border, -2 * border)
@@ -53,6 +71,15 @@ class GameScreen:
             paper.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
             frame.blit(paper, inner)
 
+            source = self.preview.scene_area
+            width, height = self.preview.size
+            left = round(source.left * inner.width / width)
+            right = round(source.right * inner.width / width)
+            top = round(source.top * inner.height / height)
+            bottom = round(source.bottom * inner.height / height)
+            self.scene_area = pygame.Rect(inner.x + left, inner.y + top, right - left, bottom - top)
+            if self.scene_area.width > 0 and self.scene_area.height > 0:
+                self.scene_base = frame.subsurface(self.scene_area).copy()
+
         self.frame = frame
         self.frame_key = (size, text_scale)
-        return frame

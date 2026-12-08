@@ -1,0 +1,114 @@
+"""Time-based leaf animation in the café scene's logical coordinates."""
+
+from dataclasses import dataclass
+from math import pi, sin
+from random import Random
+
+import pygame
+
+from .config import PROJECT_ROOT
+
+
+@dataclass(frozen=True)
+class Leaf:
+    sprite: int
+    lane: int
+    born: int
+    fall_time: int
+    rest_time: int
+    size: int
+    landing_x: float
+    landing_y: float
+    breeze: float
+    sway: float
+    rhythm: float
+    phase: float
+    tilt: float
+    landing_angle: float
+
+    def pose(self, now, width):
+        progress = min(1, (now - self.born) / self.fall_time)
+        flutter = sin(progress * self.rhythm + self.phase)
+        x = self.landing_x + self.breeze * (1 - progress)
+        sway = min(self.sway, x - 30, width - 30 - x)
+        x += sway * sin(pi * progress) * flutter
+        # Keep a steady fall and ease into the landing over the last few moments.
+        fall = progress + progress**8 * (1 - progress)
+        y = -24 + (self.landing_y + 24) * fall
+        angle = self.landing_angle + flutter * self.tilt * (1 - progress)
+        fade_time = self.born + self.fall_time + self.rest_time - 800
+        opacity = max(0, 255 - round(255 * max(0, now - fade_time) / 800))
+        return (round(x), round(y)), angle, opacity
+
+
+class FallingLeaves:
+    def __init__(self, size, random=None):
+        self.width, self.height = size
+        self.random = Random() if random is None else random
+        self.sprites = []
+        for color in ("red", "orange"):
+            image = pygame.image.load(PROJECT_ROOT / "assets" / f"cafe-leaf-{color}.png").convert_alpha()
+            bounds = image.get_bounding_rect(min_alpha=24)
+            target = bounds.fit(pygame.Rect(0, 0, 64, 64))
+            self.sprites.append(pygame.transform.smoothscale(image.subsurface(bounds), target.size))
+        self.lanes = tuple(44 + i * (self.width - 88) / 7 for i in range(8))
+        self.leaves = []
+        self.colors = []
+        self.next_spawn = 0
+        self.now = 0
+
+    def start(self, now):
+        self.leaves.clear()
+        self.colors.clear()
+        self.now = now
+        self.next_spawn = now + 200
+
+    def update(self, now):
+        self.now = now
+        # Discard expired animation after a long pause instead of replaying a burst.
+        if now - self.next_spawn > 15_000:
+            self.start(now)
+        while self.next_spawn <= now:
+            self.expire(self.next_spawn)
+            self.spawn(self.next_spawn)
+            self.next_spawn += self.random.randint(1000, 2000)
+        self.expire(now)
+
+    def expire(self, now):
+        self.leaves = [leaf for leaf in self.leaves if now < leaf.born + leaf.fall_time + leaf.rest_time]
+
+    def spawn(self, now):
+        occupied = {leaf.lane for leaf in self.leaves}
+        free = [lane for lane in range(len(self.lanes)) if lane not in occupied]
+        if not free:
+            return
+        rng = self.random
+        if not self.colors:
+            self.colors = [0, 1]
+            rng.shuffle(self.colors)
+        lane = rng.choice(free)
+        x = self.lanes[lane] + rng.uniform(-7, 7)
+        self.leaves.append(Leaf(
+            sprite=self.colors.pop(),
+            lane=lane,
+            born=now,
+            fall_time=rng.randint(4000, 5900),
+            rest_time=rng.randint(3000, 4700),
+            size=rng.randint(26, 41),
+            landing_x=x,
+            landing_y=self.height - rng.uniform(29, 49),
+            breeze=rng.uniform(max(-86, 30 - x), min(86, self.width - 30 - x)),
+            sway=rng.uniform(24, 49),
+            rhythm=rng.uniform(8, 15),
+            phase=rng.uniform(0, 2 * pi),
+            tilt=rng.uniform(35, 70),
+            landing_angle=rng.choice((-1, 1)) * rng.uniform(55, 105),
+        ))
+
+    def draw(self, scene):
+        for leaf in self.leaves:
+            position, angle, opacity = leaf.pose(self.now, self.width)
+            sprite = pygame.transform.rotozoom(self.sprites[leaf.sprite], angle, leaf.size / 64)
+            if opacity < 255:
+                sprite.set_alpha(opacity)
+            scene.blit(sprite, sprite.get_rect(center=position))
