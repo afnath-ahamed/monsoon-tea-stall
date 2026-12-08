@@ -94,6 +94,23 @@ class Application:
         self.menu.use_preferences(preferences)
         save_preferences(self.path, preferences)
 
+    def restore_display(self, previous_size, notice):
+        desktop = pygame.display.get_desktop_sizes()[0]
+        if any(value > limit for value, limit in zip(previous_size, desktop)):
+            previous_size = fit_window_size(previous_size, desktop)
+        try:
+            self.set_display(previous_size, self.preferences.fullscreen)
+        except pygame.error:
+            safe_size = fit_window_size(self.defaults.window_size, desktop)
+            self.set_display(safe_size, False)
+            self.preferences = replace(self.preferences, fullscreen=False, window_size=safe_size)
+            self.menu.use_preferences(self.preferences)
+            self.windowed_size = safe_size
+            self.settings.notice = "The previous mode is unavailable. Using Windowed mode."
+        else:
+            self.windowed_size = previous_size
+            self.settings.notice = notice
+
     def apply(self, updated, now, reset=False):
         current = self.preferences
         mode_changed = updated.fullscreen != current.fullscreen
@@ -110,8 +127,7 @@ class Application:
         try:
             self.set_display(target, updated.fullscreen)
         except pygame.error:
-            self.set_display(previous, current.fullscreen)
-            self.settings.notice = "That display mode could not be applied."
+            self.restore_display(previous, "That display mode could not be applied.")
             return
         self.windowed_size = target
         if mode_changed:
@@ -125,15 +141,7 @@ class Application:
         if keep:
             self.commit(preview.preferences)
         else:
-            self.windowed_size = preview.previous_size
-            try:
-                self.set_display(self.windowed_size, self.preferences.fullscreen)
-                self.settings.notice = "Previous display settings restored."
-            except pygame.error:
-                self.windowed_size = self.defaults.window_size
-                self.set_display(self.windowed_size, False)
-                self.preferences = replace(self.preferences, fullscreen=False)
-                self.settings.notice = "The previous mode is unavailable. Using Windowed mode."
+            self.restore_display(preview.previous_size, "Previous display settings restored.")
 
     def tick_preview(self, now):
         if self.preview is not None and now >= self.preview.deadline:

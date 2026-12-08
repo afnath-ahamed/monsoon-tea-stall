@@ -4,7 +4,13 @@ from enum import Enum, auto
 
 import pygame
 
-from .preferences import Preferences
+from .preferences import Preferences, SCALES
+
+
+def fit_ui_scale(available, preferred, percent):
+    # Keep room for the largest preference so each step visibly changes the UI.
+    base = min(preferred, available * 100 / max(SCALES))
+    return base * percent / 100
 
 
 class Screen(Enum):
@@ -56,11 +62,11 @@ class Menu:
 
     def layout(self, size, fullscreen):
         style = self.theme.layout
-        scale = min(
+        available = min(
             size[0] / (style.panel_width + 2 * style.horizontal_margin),
             size[1] / (max(style.title_height, style.settings_height) + 2 * style.vertical_margin),
-            style.max_scale * self.preferences.ui_scale / 100,
         )
+        scale = fit_ui_scale(available, style.max_scale, self.preferences.ui_scale)
         logical_height = style.settings_height if self.screen is Screen.SETTINGS else style.title_height
         area = pygame.Rect(0, 0, max(1, round(style.panel_width * scale)),
                            max(1, round(logical_height * scale)))
