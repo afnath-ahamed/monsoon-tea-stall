@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pygame
 
 from game import app
+from game.config import PROJECT_ROOT, load_theme
 from game.menu import Action, Menu, Screen
 from game.preferences import load_fullscreen, save_fullscreen
 
@@ -19,7 +20,7 @@ class MenuTests(unittest.TestCase):
         pygame.font.init()
         self.addCleanup(pygame.font.quit)
         image = pygame.Surface((200, 100))
-        self.menu = Menu("Test Café", image, app.fit_background)
+        self.menu = Menu("Test Café", image, app.fit_background, load_theme())
 
     def test_keyboard_wraps_and_activates_selection(self):
         size = (1280, 720)
@@ -51,6 +52,31 @@ class MenuTests(unittest.TestCase):
             self.assertFalse(load_fullscreen(path))
             path.write_text("{", encoding="utf-8")
             self.assertFalse(load_fullscreen(path))
+
+    def test_theme_overrides_change_rendered_colors_and_clickable_layout(self):
+        size = (1280, 720)
+        _, default_buttons = self.menu.layout(size, False)
+        default_font_height = self.menu.button_font.get_height()
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "theme.toml"
+            text = (PROJECT_ROOT / "theme.toml").read_text(encoding="utf-8")
+            text = text.replace('primary_button = "#efb16a"', 'primary_button = "#146c63"')
+            text = text.replace('focus_border = "#a66238"', 'focus_border = "#0066ff"')
+            text = text.replace("button_size = 32", "button_size = 38")
+            text = text.replace("button_gap = 14", "button_gap = 26")
+            path.write_text(text, encoding="utf-8")
+            menu = Menu("Test Café", self.menu.image, app.fit_background, load_theme(path))
+
+        area, buttons = menu.layout(size, False)
+        first = buttons[0][2].move(area.topleft)
+        second = buttons[1][2].move(area.topleft)
+        frame = menu.draw(size, False)
+        self.assertEqual(frame.get_at((first.left + 12, first.centery)), pygame.Color("#146c63"))
+        self.assertEqual(frame.get_at((first.left, first.centery)), pygame.Color("#0066ff"))
+        self.assertGreater(menu.button_font.get_height(), default_font_height)
+        self.assertGreater(buttons[1][2].y, default_buttons[1][2].y)
+        event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=second.center, button=1)
+        self.assertEqual(menu.handle(event, size, False), Action.SETTINGS)
 
     def test_startup_and_screen_switching_with_display_change(self):
         frames = []

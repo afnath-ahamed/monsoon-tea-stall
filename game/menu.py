@@ -5,12 +5,6 @@ from enum import Enum, auto
 import pygame
 
 
-PANEL_SIZE = (460, 390)
-INK = "#30273d"
-CREAM = "#fff5e6"
-AMBER = "#efb16a"
-
-
 class Screen(Enum):
     TITLE = auto()
     SETTINGS = auto()
@@ -26,15 +20,18 @@ class Action(Enum):
 
 
 class Menu:
-    def __init__(self, title, image, fit_background):
+    def __init__(self, title, image, fit_background, theme):
         self.title = title
         self.image = image
         self.fit_background = fit_background
+        self.theme = theme
         self.screen = Screen.TITLE
         self.focus = 0
         self.background = None
-        self.heading_font = pygame.font.Font(None, 49)
-        self.button_font = pygame.font.Font(None, 32)
+        typography = theme.typography
+        font_file = str(typography.font_file) if typography.font_file else None
+        self.heading_font = pygame.font.Font(font_file, typography.heading_size)
+        self.button_font = pygame.font.Font(font_file, typography.button_size)
 
     def show(self, screen):
         self.screen = screen
@@ -50,24 +47,34 @@ class Menu:
         return [("Back to Title", Action.BACK)]
 
     def layout(self, size, fullscreen):
-        scale = min(size[0] / 520, size[1] / 460, 1.15)
-        logical_height = 324 if self.screen is Screen.SETTINGS else PANEL_SIZE[1]
-        area = pygame.Rect(0, 0, max(1, round(PANEL_SIZE[0] * scale)),
+        style = self.theme.layout
+        scale = min(
+            size[0] / (style.panel_width + 2 * style.horizontal_margin),
+            size[1] / (max(style.title_height, style.settings_height) + 2 * style.vertical_margin),
+            style.max_scale,
+        )
+        logical_height = style.settings_height if self.screen is Screen.SETTINGS else style.title_height
+        area = pygame.Rect(0, 0, max(1, round(style.panel_width * scale)),
                            max(1, round(logical_height * scale)))
         if self.screen is Screen.GAME:
-            area.midbottom = (size[0] // 2, size[1] - round(16 * scale))
+            area.midbottom = (size[0] // 2, size[1] - round(style.game_bottom_margin * scale))
         else:
             area.center = (size[0] // 2, size[1] // 2)
 
         # Scale the same logical rectangles used for drawing and hit testing.
+        scale_x = area.width / style.panel_width
+        scale_y = area.height / logical_height
         buttons = []
-        top = 324 if self.screen is Screen.GAME else 136
+        top = style.button_top
+        if self.screen is Screen.GAME:
+            top = logical_height - style.game_button_bottom - style.button_height
+        left = (style.panel_width - style.button_width) // 2
         for index, (label, action) in enumerate(self.buttons(fullscreen)):
-            left, y = 76, top + index * 66
-            x1 = round(left * area.width / PANEL_SIZE[0])
-            x2 = round((left + 308) * area.width / PANEL_SIZE[0])
-            y1 = round(y * area.height / logical_height)
-            y2 = round((y + 52) * area.height / logical_height)
+            y = top + index * (style.button_height + style.button_gap)
+            x1 = round(left * scale_x)
+            x2 = round((left + style.button_width) * scale_x)
+            y1 = round(y * scale_y)
+            y2 = round((y + style.button_height) * scale_y)
             buttons.append((label, action, pygame.Rect(x1, y1, x2 - x1, y2 - y1)))
         return area, buttons
 
@@ -97,37 +104,47 @@ class Menu:
             self.background = self.fit_background(self.image, size)
         frame = self.background.copy()
         area, buttons = self.layout(size, fullscreen)
+        style = self.theme.layout
+        palette = self.theme.palette
+        scale = area.width / style.panel_width
         panel = pygame.Surface(area.size, pygame.SRCALPHA)
         if self.screen is not Screen.GAME:
-            border = max(1, round(area.width / 180))
-            radius = max(1, round(area.width / 22))
+            border = round(style.panel_border_width * scale)
+            radius = round(style.panel_radius * scale)
             card = panel.get_rect().inflate(-2 * border, -2 * border)
-            pygame.draw.rect(panel, "#fffaf0", card, border_radius=radius)
-            pygame.draw.rect(panel, "#bc9980", card, width=border, border_radius=radius)
+            pygame.draw.rect(panel, palette.panel, card, border_radius=radius)
+            if border:
+                pygame.draw.rect(panel, palette.panel_border, card, width=border, border_radius=radius)
             heading = self.title if self.screen is Screen.TITLE else "Settings"
-            heading_height = 0.21 if self.screen is Screen.TITLE else 0.25
-            self.draw_scaled_text(panel, heading, self.heading_font,
-                                  (area.width // 2, round(area.height * heading_height)),
-                                  area.width * 0.84)
+            self.draw_scaled_text(
+                panel, heading, self.heading_font, palette.heading_text,
+                (area.width // 2, round(style.heading_y * scale)), area.width * 0.84, scale,
+            )
 
         for index, (label, _, rect) in enumerate(buttons):
             if not rect.width or not rect.height:
                 continue
             primary = self.screen is Screen.TITLE and index == 0
-            radius = max(1, rect.height // 4)
-            pygame.draw.rect(panel, AMBER if primary else CREAM, rect, border_radius=radius)
-            outline = "#a66238" if index == self.focus else "#ccb19a"
-            width = max(1, rect.height // (17 if index == self.focus else 34))
-            pygame.draw.rect(panel, outline, rect, width=width, border_radius=radius)
-            self.draw_scaled_text(panel, label, self.button_font, rect.center, rect.width * 0.85)
+            focused = index == self.focus
+            radius = round(style.button_radius * scale)
+            fill = palette.primary_button if primary else palette.button
+            pygame.draw.rect(panel, fill, rect, border_radius=radius)
+            outline = palette.focus_border if focused else palette.button_border
+            logical_width = style.focus_border_width if focused else style.button_border_width
+            width = round(logical_width * scale)
+            if width:
+                pygame.draw.rect(panel, outline, rect, width=width, border_radius=radius)
+            text_color = palette.primary_text if primary else palette.button_text
+            self.draw_scaled_text(panel, label, self.button_font, text_color,
+                                  rect.center, rect.width * 0.85, scale)
 
         frame.blit(panel, area)
         return frame
 
     @staticmethod
-    def draw_scaled_text(surface, text, font, center, max_width):
-        label = font.render(text, True, INK)
-        scale = min(surface.get_width() / PANEL_SIZE[0], max_width / max(1, label.get_width()))
+    def draw_scaled_text(surface, text, font, color, center, max_width, scale):
+        label = font.render(text, True, color)
+        scale = min(scale, max_width / max(1, label.get_width()))
         size = (max(1, round(label.get_width() * scale)), max(1, round(label.get_height() * scale)))
         label = pygame.transform.smoothscale(label, size)
         surface.blit(label, label.get_rect(center=center))
