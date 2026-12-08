@@ -56,6 +56,51 @@ class SettingsTests(unittest.TestCase):
         restored = self.settings.reset(changed)
         self.assertEqual(restored, replace(self.preferences, frame_rate=120))
 
+    def test_settings_tab_indicators_separate_active_hover_and_keyboard_focus(self):
+        pygame.font.init()
+        self.addCleanup(pygame.font.quit)
+        theme = self.settings.theme
+        for size in ((1373, 819), (863, 968)):
+            with self.subTest(size=size):
+                self.settings.open()
+                frame = pygame.Surface(size)
+                area, logical_size, tabs, *_ = self.settings.geometry(size, self.preferences)
+                self.assertEqual(area.size, logical_size)
+
+                def pointer(event_type, tab):
+                    position = tabs[tab].move(area.x, area.y).center
+                    event = pygame.event.Event(event_type, pos=position, button=1)
+                    self.settings.handle(event, size, self.preferences)
+
+                def assert_pixel(tab, offset, expected):
+                    rect = tabs[tab].move(area.x, area.y)
+                    pixel = frame.get_at((rect.left + offset[0], rect.top + offset[1]))
+                    self.assertEqual(pixel, pygame.Color(expected))
+
+                pointer(pygame.MOUSEBUTTONDOWN, "Accessibility")
+                self.settings.handle(key(pygame.K_TAB), size, self.preferences)
+                pointer(pygame.MOUSEMOTION, "Audio")
+                self.assertEqual((self.settings.category, self.settings.focus), ("Accessibility", "Controls"))
+                self.settings.draw(frame, self.preferences)
+                assert_pixel("Accessibility", (18, 10), theme.settings_selected)
+                assert_pixel("Accessibility", (10, 24), theme.settings_active_accent)
+                assert_pixel("Audio", (18, 10), theme.settings_hover)
+                assert_pixel("Audio", (10, 24), theme.settings_hover)
+                assert_pixel("Controls", (30, 0), theme.palette.heading_text)
+                assert_pixel("Controls", (18, 10), theme.palette.panel)
+
+                self.settings.handle(pygame.event.Event(pygame.WINDOWLEAVE), size, self.preferences)
+                self.settings.draw(frame, replace(self.preferences, high_contrast=True))
+                assert_pixel("Audio", (18, 10), theme.palette.panel)
+                assert_pixel("Controls", (30, 1), theme.strong_focus)
+
+                self.settings.handle(key(pygame.K_RETURN), size, self.preferences)
+                self.assertEqual(self.settings.category, "Controls")
+                pointer(pygame.MOUSEBUTTONDOWN, "Audio")
+                self.settings.draw(frame, self.preferences)
+                assert_pixel("Audio", (18, 10), theme.settings_selected)
+                assert_pixel("Audio", (30, 0), theme.settings_selected)
+
     def test_ui_scale_changes_title_and_settings_even_in_constrained_windows(self):
         pygame.font.init()
         self.addCleanup(pygame.font.quit)

@@ -38,4 +38,6 @@ button_radius = 13
 [settings_screen]
 row = "#f8efe2"
 selected = "#f8e1c1"
+hover = "#f2e8d9"
+active_accent = "#a66238"
 strong_focus = "#181321"

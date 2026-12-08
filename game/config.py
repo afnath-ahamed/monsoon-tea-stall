@@ -81,6 +81,8 @@ class Theme:
     layout: MenuLayout
     settings_row: str
     settings_selected: str
+    settings_hover: str
+    settings_active_accent: str
     strong_focus: str
 
 
@@ -115,5 +117,7 @@ def load_theme(path: Path = PROJECT_ROOT / "theme.toml") -> Theme:
         layout=MenuLayout(**theme["layout"]),
         settings_row=screen.get("row", "#f8efe2"),
         settings_selected=screen.get("selected", "#f8e1c1"),
+        settings_hover=screen.get("hover", "#f2e8d9"),
+        settings_active_accent=screen.get("active_accent", "#a66238"),
         strong_focus=screen.get("strong_focus", "#181321"),
     )

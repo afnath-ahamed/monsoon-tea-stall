@@ -42,6 +42,8 @@ class SettingsScreen:
     def open(self):
         self.category = "Display"
         self.focus = "fullscreen"
+        self.pointer_position = None
+        self.keyboard_focus = True
         self.slot = 0
         self.control_offset = 0
         self.capture = None
@@ -246,12 +248,26 @@ class SettingsScreen:
         self.notice = ""
         return replace(preferences, bindings=bindings.set_key(slot, key))
 
+    @staticmethod
+    def logical_point(position, target, size):
+        return ((position[0] - target.x) * size[0] / target.width,
+                (position[1] - target.y) * size[1] / target.height)
+
     def handle(self, event, size, preferences, preview=False):
+        if event.type in (pygame.WINDOWLEAVE, pygame.WINDOWFOCUSLOST):
+            self.pointer_position = None
+            return None
+        if event.type == pygame.MOUSEMOTION:
+            self.pointer_position = event.pos
+            return None
+        if event.type == pygame.KEYDOWN:
+            self.keyboard_focus = True
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self.pointer_position = event.pos
+            self.keyboard_focus = False
+
         target, logical_size, tabs, content, rows, footer = self.geometry(size, preferences)
-        point = (0, 0)
-        if hasattr(event, "pos"):
-            point = ((event.pos[0] - target.x) * logical_size[0] / target.width,
-                     (event.pos[1] - target.y) * logical_size[1] / target.height)
+        point = self.logical_point(event.pos, target, logical_size) if hasattr(event, "pos") else (-1, -1)
         if preview:
             return self.dialog_input(event, point, logical_size, preferences.bindings)
         if self.capture:
@@ -302,7 +318,7 @@ class SettingsScreen:
                     self.slot = int(right)
                 else:
                     return self.activate(self.focus, preferences, -1 if left else 1)
-        elif event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             for name, rect in (tabs | rows | footer).items():
                 if not rect.collidepoint(point) or name not in (*CATEGORIES, *controls):
                     continue
@@ -311,13 +327,11 @@ class SettingsScreen:
                     for index, binding in enumerate(self.binding_rects(rect)):
                         if binding.collidepoint(point):
                             self.slot = index
-                            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                                return self.activate(name, preferences)
+                            return self.activate(name, preferences)
                     break
-                if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    if name not in rows or self.choice_rect(rect).collidepoint(point):
-                        direction = -1 if name in rows and point[0] < self.choice_rect(rect).centerx else 1
-                        return self.activate(name, preferences, direction)
+                if name not in rows or self.choice_rect(rect).collidepoint(point):
+                    direction = -1 if name in rows and point[0] < self.choice_rect(rect).centerx else 1
+                    return self.activate(name, preferences, direction)
                 break
         if self.category == "Controls" and self.focus in MENU_ACTIONS and self.focus not in rows:
             count = self.visible_controls(logical_size[1], content.top)
@@ -330,6 +344,8 @@ class SettingsScreen:
         colors = theme.palette
         focus = theme.strong_focus if preferences.high_contrast else colors.focus_border
         target, size, tabs, content, rows, footer = self.geometry(frame.get_size(), preferences)
+        pointer = (self.logical_point(self.pointer_position, target, size)
+                   if self.pointer_position is not None else (-1, -1))
         panel = pygame.Surface(size, pygame.SRCALPHA)
         panel.fill(colors.panel)
 
@@ -352,9 +368,18 @@ class SettingsScreen:
         text("Settings", theme.typography.heading_size, (35, 28), max_width=size[0] - 70)
         pygame.draw.line(panel, colors.panel_border, (35, 92), (size[0] - 38, 92), 2)
         for name, rect in tabs.items():
-            if name == self.category or name == self.focus:
-                box(rect, theme.settings_selected, focus if name == self.focus else colors.panel_border)
-            text(name, theme.typography.button_size, rect.center, anchor="center", max_width=rect.width - 15)
+            active = name == self.category
+            hovered = rect.collidepoint(pointer)
+            focused = self.keyboard_focus and name == self.focus
+            fill = theme.settings_selected if active else theme.settings_hover if hovered else colors.panel
+            outline = None
+            if focused:
+                outline = theme.strong_focus if preferences.high_contrast else colors.heading_text
+            box(rect, fill, outline)
+            if active:
+                accent = pygame.Rect(rect.left + 9, rect.centery - 12, 4, 24)
+                pygame.draw.rect(panel, theme.settings_active_accent, accent, border_radius=2)
+            text(name, theme.typography.button_size, rect.center, anchor="center", max_width=rect.width - 30)
         if size[0] > 640:
             pygame.draw.line(panel, colors.panel_border, (258, 120), (258, size[1] - 112), 2)
         heading = "Menu Navigation" if self.category == "Controls" else self.category
@@ -379,7 +404,9 @@ class SettingsScreen:
                 )
                 focused = option.name == self.focus and (not control or index == self.slot)
                 if option.enabled:
-                    box(selection, colors.panel, focus if focused else colors.button_border)
+                    hovered = selection.collidepoint(pointer)
+                    box(selection, theme.settings_hover if hovered else colors.panel,
+                        focus if focused else colors.button_border)
                 arrows = option.values and option.enabled
                 inset = 37 if arrows else 10
                 text(label, 25, selection.center, anchor="center", max_width=selection.width - 2 * inset)
@@ -404,8 +431,8 @@ class SettingsScreen:
             if name == "reset" and not self.reset_available():
                 continue
             primary = name == RETURN_BUTTON
-            box(rect, colors.primary_button if primary else colors.button,
-                focus if self.focus == name else colors.button_border)
+            outline = focus if self.focus == name or rect.collidepoint(pointer) else colors.button_border
+            box(rect, colors.primary_button if primary else colors.button, outline)
             label = "Back" if primary else f"Restore {self.category} Defaults"
             text(label, 27, rect.center, colors.primary_text if primary else colors.button_text,
                  "center", rect.width - 20)
