@@ -18,6 +18,16 @@ UPGRADES = (
 )
 
 
+def draw_dash_line(surface, color, start, end):
+    start = pygame.Vector2(start)
+    direction = pygame.Vector2(end) - start
+    length = round(direction.length())
+    step = direction / length
+    for offset in range(0, length, 15):
+        pygame.draw.line(surface, color, start + step * offset,
+                         start + step * min(offset + 7, length), width=3)
+
+
 class CafePreview:
     def __init__(self, title, theme, fit_background, size):
         self.title = title
@@ -47,7 +57,7 @@ class CafePreview:
         colors = self.theme.palette
         font_file = self.theme.typography.font_file
 
-        def text(label, size, rect, color=colors.heading_text, *, right=False, font_path=font_file):
+        def text(label, size, rect, color=colors.heading_text, *, anchor="midleft", font_path=font_file):
             pixels = round(size * text_scale / 100)
             key = pixels, font_path
             if key not in self.fonts:
@@ -57,8 +67,7 @@ class CafePreview:
             if fit < 1:
                 size = (max(1, round(rendered.get_width() * fit)), max(1, round(rendered.get_height() * fit)))
                 rendered = pygame.transform.smoothscale(rendered, size)
-            anchor = {"midright": rect.midright} if right else {"midleft": rect.midleft}
-            bounds = rendered.get_rect(**anchor)
+            bounds = rendered.get_rect(**{anchor: getattr(rect, anchor)})
             layer.blit(rendered, bounds)
             return bounds
 
@@ -66,24 +75,37 @@ class CafePreview:
         title = text(first_line or last_word, 67, pygame.Rect(37, 22, 355, 66), TITLE_COLOR, font_path=TITLE_FONT)
         if first_line:
             text(last_word, 67, pygame.Rect(title.left, 75, title.width, 66), TITLE_COLOR,
-                 right=True, font_path=TITLE_FONT)
+                 anchor="midright", font_path=TITLE_FONT)
         layer.blit(self.sign, self.sign.get_rect(midleft=(title.right + 15, 77)))
 
         list_area = pygame.Rect(35, 160, 441, 440)
-        pygame.draw.rect(layer, colors.panel, list_area, border_radius=19)
-        pygame.draw.rect(layer, colors.panel_border, list_area, width=2, border_radius=19)
-        text("Upgrades", 40, pygame.Rect(57, 177, 360, 45))
+        pygame.draw.rect(layer, "#eee3d8", list_area, border_radius=19)
+        pygame.draw.rect(layer, "#8b7777", list_area, width=3, border_radius=19)
+        inset = list_area.inflate(-28, -28)
+        dash = "#99857c"
+        for start, end in (
+            ((inset.left + 6, inset.top), (inset.right - 6, inset.top)),
+            ((inset.left + 6, inset.bottom), (inset.right - 6, inset.bottom)),
+            ((inset.left, inset.top + 6), (inset.left, inset.bottom - 6)),
+            ((inset.right, inset.top + 6), (inset.right, inset.bottom - 6)),
+        ):
+            draw_dash_line(layer, dash, start, end)
+        text("Upgrades", 40, pygame.Rect(68, 186, 345, 43))
+        draw_dash_line(layer, dash, (68, 234), (443, 234))
         for index, (name, description, price) in enumerate(UPGRADES):
-            row = pygame.Rect(55, 235 + 67 * index, 401, 58)
-            pygame.draw.rect(layer, self.theme.settings_row, row, border_radius=10)
-            text(name, 27, pygame.Rect(69, row.top + 3, 255, 28))
-            text(description, 20, pygame.Rect(69, row.top + 32, 255, 22), color="#69574e")
-            text(f"¥{price:,}", 28, pygame.Rect(334, row.top + 8, 108, 42), right=True)
+            row = pygame.Rect(68, 252 + 62 * index, 375, 54)
+            details = pygame.Rect(row.left + 3, row.top + 3, 254, row.height - 6)
+            price_area = pygame.Rect(details.right + 2, row.top, row.right - details.right - 2, row.height)
+            pygame.draw.rect(layer, "#59464d", row, border_radius=10)
+            pygame.draw.rect(layer, colors.panel, details, border_radius=8)
+            text(name, 28, pygame.Rect(details.left + 14, row.top + 4, 226, 26))
+            text(description, 20, pygame.Rect(details.left + 14, row.top + 29, 226, 19), color="#69574e")
+            text(f"¥{price:,}", 28, price_area.inflate(-14, -10), "#fff5e9", anchor="center")
 
         balance = pygame.Rect(35, 623, 441, 61)
         pygame.draw.rect(layer, "#4b303b", balance, border_radius=12)
         text("Balance", 25, pygame.Rect(55, 630, 191, 47), "#fff1d9")
-        text("¥80", 42, pygame.Rect(262, 628, 194, 50), "#fff1d9", right=True)
+        text("¥80", 42, pygame.Rect(262, 628, 194, 50), "#fff1d9", anchor="midright")
 
         pygame.draw.rect(layer, colors.panel_border, self.scene_rect.inflate(12, 12), border_radius=27)
         pygame.draw.rect(layer, "#4b303b", self.scene_rect, border_radius=23)
