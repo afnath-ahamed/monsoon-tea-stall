@@ -99,7 +99,8 @@ class CafePreview:
         self.scene_mask = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         pygame.draw.rect(self.scene_mask, "white", self.scene_mask.get_rect(), border_radius=18)
         self.leaves = FallingLeaves(
-            self.scene_area.size, foreground_mask(self.backdrop), landing_line=self.floor_rect.top
+            self.scene_area.size, foreground_mask(self.backdrop), landing_line=self.floor_rect.top,
+            stall=self.stall_rect,
         )
         self.fonts = {}
         self.layer = None
