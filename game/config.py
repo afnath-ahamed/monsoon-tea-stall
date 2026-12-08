@@ -16,6 +16,7 @@ class Settings:
     background: Path
     fullscreen: bool
     frame_rate: int
+    game_background: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -91,6 +92,7 @@ def load_settings(path: Path = PROJECT_ROOT / "settings.toml") -> Settings:
         data = tomllib.load(file)
     game = data["game"]
     display = data.get("display", {})
+    game_background = game.get("game_background")
     return Settings(
         game_id=game["id"],
         title=game["title"],
@@ -98,6 +100,7 @@ def load_settings(path: Path = PROJECT_ROOT / "settings.toml") -> Settings:
         background=path.parent / game["background"],
         fullscreen=display.get("fullscreen", False),
         frame_rate=display.get("frame_rate", 60),
+        game_background=path.parent / game_background if game_background else None,
     )
 
 
