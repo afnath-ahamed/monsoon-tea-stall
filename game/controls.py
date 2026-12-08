@@ -14,20 +14,22 @@ class ControlAction:
 
 
 MENU_ACTIONS = {
-    "up": ControlAction("Navigate Up", pygame.K_UP),
-    "down": ControlAction("Navigate Down", pygame.K_DOWN),
-    "left": ControlAction("Previous Value", pygame.K_LEFT),
-    "right": ControlAction("Next Value", pygame.K_RIGHT),
+    "up": ControlAction("Navigate Up", pygame.K_UP, pygame.K_w),
+    "down": ControlAction("Navigate Down", pygame.K_DOWN, pygame.K_s),
+    "left": ControlAction("Previous Value", pygame.K_LEFT, pygame.K_a),
+    "right": ControlAction("Next Value", pygame.K_RIGHT, pygame.K_d),
     "confirm": ControlAction("Confirm", pygame.K_RETURN, pygame.K_SPACE,
                              (pygame.K_RETURN, pygame.K_KP_ENTER)),
     "back": ControlAction("Back / Cancel", pygame.K_ESCAPE, fallback=(pygame.K_ESCAPE,)),
 }
+NAVIGATION_ACTIONS = ("up", "down", "left", "right")
+BINDINGS_VERSION = 2
 ACTION_INDEX = {action: index for index, action in enumerate(MENU_ACTIONS)}
 LOCKED_KEYS = {
     pygame.K_UNKNOWN, pygame.K_ESCAPE, pygame.K_TAB, pygame.K_RETURN, pygame.K_KP_ENTER,
     pygame.K_LSHIFT, pygame.K_RSHIFT, pygame.K_LCTRL, pygame.K_RCTRL,
     pygame.K_LALT, pygame.K_RALT, pygame.K_LGUI, pygame.K_RGUI,
-    pygame.K_DELETE, pygame.K_BACKSPACE,
+    pygame.K_DELETE, pygame.K_BACKSPACE, pygame.K_PRINTSCREEN,
 }
 DEFAULT_PAIRS = tuple((action.primary, action.alternate) for action in MENU_ACTIONS.values())
 
@@ -83,22 +85,49 @@ class Bindings:
         return dict(zip(MENU_ACTIONS, self.pairs))
 
 
-def load_bindings(saved, defaults):
+def load_bindings(saved, defaults, *, legacy=False):
     if not isinstance(saved, dict):
         return defaults
-    bindings = defaults
+    baseline = defaults
+    if legacy:
+        for action in NAVIGATION_ACTIONS:
+            baseline = baseline.set_key((action, 1), None)
+    bindings = baseline
     for action, definition in MENU_ACTIONS.items():
-        value = saved.get(action, defaults.pair(action))
+        value = saved.get(action, baseline.pair(action))
         if type(value) is int:
-            value = (value, defaults.pair(action)[1])
+            value = (value, baseline.pair(action)[1])
         if not isinstance(value, (list, tuple)) or len(value) != 2:
             return defaults
-        if not any(key is not None for key in value) and not definition.fallback:
-            return defaults
         for index, key in enumerate(value):
+            if key == pygame.K_PRINTSCREEN:
+                key = None
             if key is not None and (type(key) is not int
                                     or not (assignable(key) or key in definition.fallback)):
                 return defaults
             bindings = bindings.set_key((action, index), key)
     assigned = [key for pair in bindings.pairs for key in pair if key is not None]
-    return bindings if len(assigned) == len(set(assigned)) else defaults
+    if len(assigned) != len(set(assigned)):
+        return defaults
+
+    # Repair a removed system key without discarding other valid custom bindings.
+    safe_keys = tuple(key for action in NAVIGATION_ACTIONS for key in defaults.pair(action))
+    safe_keys += (pygame.K_HOME, pygame.K_END, pygame.K_PAGEUP, pygame.K_PAGEDOWN)
+    for action in NAVIGATION_ACTIONS:
+        if bindings.pair(action) == (None, None):
+            replacement = next(
+                (key for key in (*defaults.pair(action), *safe_keys)
+                 if key is not None and bindings.owner(key) is None),
+                None,
+            )
+            if replacement is None:
+                return defaults
+            bindings = bindings.set_key((action, 0), replacement)
+
+    if legacy:
+        for action in NAVIGATION_ACTIONS:
+            alternate = defaults.pair(action)[1]
+            if (alternate is not None and bindings.pair(action) == baseline.pair(action)
+                    and bindings.owner(alternate) is None):
+                bindings = bindings.set_key((action, 1), alternate)
+    return bindings

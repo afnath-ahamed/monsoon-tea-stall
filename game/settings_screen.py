@@ -356,7 +356,7 @@ class SettingsScreen:
             text(name, theme.typography.button_size, rect.center, anchor="center", max_width=rect.width - 15)
         if size[0] > 640:
             pygame.draw.line(panel, colors.panel_border, (258, 120), (258, size[1] - 112), 2)
-        heading = "Menu Controls" if self.category == "Controls" else self.category
+        heading = "Menu Navigation" if self.category == "Controls" else self.category
         text(heading, 38, (content.x, content.y - 49), max_width=content.width)
         if self.category == "Controls":
             first_row = next(iter(rows.values()))

@@ -1,5 +1,6 @@
 from contextlib import ExitStack
 from dataclasses import replace
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -9,7 +10,7 @@ import pygame
 
 from game import app
 from game.config import load_settings, load_theme
-from game.controls import ControlAction, MENU_ACTIONS
+from game.controls import ControlAction, MENU_ACTIONS, assignable
 from game.menu import Action, Menu, Screen
 from game.preferences import Preferences, load_preferences, save_preferences
 from game.settings_screen import Command, SettingsScreen
@@ -87,21 +88,23 @@ class SettingsTests(unittest.TestCase):
         click(cancel.center, self.preferences)
         self.assertIsNone(self.settings.capture)
         click(alternate.center, self.preferences)
-        changed = self.settings.handle(key(pygame.K_w), size, self.preferences)
-        self.assertEqual(changed.bindings.pair("up"), (pygame.K_UP, pygame.K_w))
+        changed = self.settings.handle(key(pygame.K_i), size, self.preferences)
+        self.assertEqual(changed.bindings.pair("up"), (pygame.K_UP, pygame.K_i))
         click(alternate.center, changed)
         result = click(clear.center, changed)
-        self.assertEqual(result, self.preferences)
+        self.assertEqual(result.bindings.pair("up"), (pygame.K_UP, None))
 
     def test_empty_alternate_cannot_take_an_actions_only_key(self):
         size = (1280, 720)
         self.settings.select_category("Controls")
         self.settings.slot = 1
-        self.settings.activate("up", self.preferences)
-        self.assertIsNone(self.settings.handle(key(pygame.K_DOWN), size, self.preferences))
+        bindings = self.preferences.bindings.set_key(("up", 1), None).set_key(("down", 1), None)
+        preferences = replace(self.preferences, bindings=bindings)
+        self.settings.activate("up", preferences)
+        self.assertIsNone(self.settings.handle(key(pygame.K_DOWN), size, preferences))
         self.assertIsNone(self.settings.conflict)
         self.assertIn("needs its key", self.settings.notice)
-        self.settings.handle(key(pygame.K_ESCAPE), size, self.preferences)
+        self.settings.handle(key(pygame.K_ESCAPE), size, preferences)
         self.assertIsNone(self.settings.capture)
 
     def test_migrates_existing_bindings_and_persists_both_slots(self):
@@ -116,6 +119,47 @@ class SettingsTests(unittest.TestCase):
             changed = replace(preferences, bindings=bindings)
             save_preferences(path, changed)
             self.assertEqual(load_preferences(path, self.preferences), changed)
+
+    def test_legacy_defaults_gain_wasd_but_explicitly_cleared_slots_stay_empty(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "preferences.json"
+            bindings = {"up": [pygame.K_UP, None], "down": [pygame.K_DOWN, None],
+                        "left": [pygame.K_LEFT, None], "right": [pygame.K_RIGHT, None]}
+            path.write_text(json.dumps({"bindings": bindings}), encoding="utf-8")
+            self.assertEqual(load_preferences(path, self.preferences), self.preferences)
+            cleared = self.preferences.bindings.set_key(("up", 1), None)
+            changed = replace(self.preferences, bindings=cleared)
+            save_preferences(path, changed)
+            self.assertEqual(load_preferences(path, self.preferences), changed)
+
+    def test_print_screen_is_rejected_and_legacy_custom_bindings_survive(self):
+        self.settings.select_category("Controls")
+        self.settings.activate("down", self.preferences)
+        self.assertFalse(assignable(pygame.K_PRINTSCREEN))
+        self.assertIsNone(self.settings.handle(key(pygame.K_PRINTSCREEN), (1280, 720), self.preferences))
+        self.assertIn("reserved", self.settings.notice)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "preferences.json"
+            bindings = {"up": [pygame.K_w, None], "down": [pygame.K_PRINTSCREEN, None],
+                        "right": [pygame.K_l, None]}
+            path.write_text(json.dumps({"bindings": bindings}), encoding="utf-8")
+            loaded = load_preferences(path, self.preferences).bindings
+            self.assertEqual(loaded.pair("up"), (pygame.K_w, None))
+            self.assertEqual(loaded.pair("down"), (pygame.K_DOWN, pygame.K_s))
+            self.assertEqual(loaded.pair("right"), (pygame.K_l, None))
+
+    def test_menu_defaults_accept_wasd_navigation_and_adjustment(self):
+        pygame.font.init()
+        self.addCleanup(pygame.font.quit)
+        menu = Menu("Test Café", pygame.Surface((200, 100)), app.fit_background, load_theme())
+        size = (1280, 720)
+        menu.handle(key(pygame.K_s), size, False)
+        self.assertIs(menu.handle(key(pygame.K_RETURN), size, False), Action.SETTINGS)
+        menu.handle(key(pygame.K_w), size, False)
+        self.assertIs(menu.handle(key(pygame.K_RETURN), size, False), Action.START)
+        self.settings.focus = "frame_rate"
+        self.assertEqual(self.settings.handle(key(pygame.K_d), size, self.preferences).frame_rate, 120)
+        self.assertEqual(self.settings.handle(key(pygame.K_a), size, self.preferences).frame_rate, 30)
 
     def test_confirm_and_back_bindings_work_with_permanent_fallbacks(self):
         size = (1280, 720)

@@ -25,10 +25,11 @@ game screen. The game screen currently shows the leaf-pattern background.
   audio is connected.
 - **Accessibility** adjusts UI scale, text size, and the contrast of focus outlines.
 - **Controls** rebinds menu navigation, value adjustment, Confirm, and Back.
+  Arrow keys are the primary navigation controls, with W/S/A/D as alternates.
   Select a primary or alternate slot and press a key. Use **Clear Binding** or
   **Cancel** in the prompt as needed. Conflicts offer a swap or move when the
   other action can keep a usable key. Enter and Escape are always available,
-  and Tab changes focus.
+  and Tab changes focus. Print Screen is reserved.
 
 Display mode, a chosen window preset, accessibility, and bindings save to your
 user preferences. Drag resizing only affects the current session. Restore Defaults
