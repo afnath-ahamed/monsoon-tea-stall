@@ -3,6 +3,7 @@ from dataclasses import dataclass, replace
 from math import ceil
 
 import pygame
+from pygame._sdl2 import Window
 
 from .config import load_settings, load_theme
 from .menu import Action, Menu, Screen
@@ -38,9 +39,19 @@ def fit_window_size(size, desktop):
 
 
 def open_window(size, fullscreen):
-    return pygame.display.set_mode((0, 0), pygame.FULLSCREEN) if fullscreen else (
+    if pygame.display.get_surface() is None:
         pygame.display.set_mode(size, pygame.RESIZABLE)
-    )
+
+    window = Window.from_display_module()
+    if fullscreen:
+        if not pygame.display.is_fullscreen():
+            # Keep the desktop video mode and the existing SDL window.
+            window.set_fullscreen(desktop=True)
+    else:
+        if pygame.display.is_fullscreen():
+            window.set_windowed()
+        if window.size != size:
+            window.size = size
 
 
 @dataclass(frozen=True)

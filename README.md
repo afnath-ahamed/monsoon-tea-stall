@@ -19,8 +19,9 @@ game screen. The game screen currently shows the leaf-pattern background.
 
 ## Settings
 
-- **Display** selects window mode, window size, and frame rate. Confirm fullscreen
-  changes within 10 seconds or the previous mode returns.
+- **Display** selects window mode, window size, and frame rate. Fullscreen uses
+  the desktop resolution in a borderless window. Confirm a mode change within
+  10 seconds or the previous mode returns.
 - **Audio** shows the status of audio support. Volume controls will appear once
   audio is connected.
 - **Accessibility** adjusts UI scale, text size, and the contrast of focus outlines.
