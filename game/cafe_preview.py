@@ -23,6 +23,10 @@ class CafePreview:
         self.title = title
         self.theme = theme
         self.size = size
+        sign = pygame.image.load(PROJECT_ROOT / "assets" / "cafe-hanging-sign.png").convert_alpha()
+        sign_bounds = sign.get_bounding_rect(min_alpha=24).inflate(4, 4).clip(sign.get_rect())
+        sign_size = sign_bounds.fit(pygame.Rect(0, 0, 96, 118)).size
+        self.sign = pygame.transform.smoothscale(sign.subsurface(sign_bounds), sign_size)
         self.scene_rect = pygame.Rect(515, 26, 553, 659)
         self.art = fit_background(
             pygame.image.load(PROJECT_ROOT / "assets" / "autumn-kiosk.png").convert(),
@@ -62,7 +66,7 @@ class CafePreview:
         title = text(first_line or last_word, 67, pygame.Rect(37, 22, 355, 66), TITLE_COLOR, font_path=TITLE_FONT)
         if first_line:
             text(last_word, 67, pygame.Rect(37, 75, 355, 66), TITLE_COLOR, font_path=TITLE_FONT)
-        self.draw_sign(layer, title.right + 15)
+        layer.blit(self.sign, self.sign.get_rect(midleft=(title.right + 15, 77)))
 
         list_area = pygame.Rect(35, 160, 441, 440)
         pygame.draw.rect(layer, colors.panel, list_area, border_radius=19)
@@ -86,23 +90,3 @@ class CafePreview:
         self.layer = layer
         self.text_scale = text_scale
         return layer
-
-    @staticmethod
-    def draw_sign(layer, x):
-        ink = "#4b303b"
-        cream = "#fff1d9"
-        post = pygame.Rect(x, 16, 11, 126)
-        pygame.draw.rect(layer, "#bf8661", post, border_radius=5)
-        pygame.draw.rect(layer, ink, post, width=3, border_radius=5)
-        pygame.draw.line(layer, ink, (post.centerx, 36), (x + 52, 36), 5)
-        pygame.draw.line(layer, ink, (post.centerx, 114), (x + 52, 114), 5)
-        board = pygame.Rect(x + 15, 27, 45, 96)
-        pygame.draw.rect(layer, "#be4030", board, border_radius=7)
-        pygame.draw.rect(layer, ink, board, width=3, border_radius=7)
-        pygame.draw.polygon(layer, cream, ((x + 26, 68), (x + 29, 55), (x + 39, 48),
-                                          (x + 50, 45), (x + 46, 58), (x + 35, 68)))
-        pygame.draw.line(layer, cream, (x + 25, 73), (x + 40, 56), 2)
-        pygame.draw.arc(layer, cream, (x + 42, 89, 10, 12), -1.55, 1.6, 2)
-        pygame.draw.rect(layer, cream, (x + 26, 87, 19, 15), border_bottom_left_radius=5,
-                         border_bottom_right_radius=5)
-        pygame.draw.line(layer, cream, (x + 25, 106), (x + 48, 106), 2)
