@@ -1,11 +1,29 @@
 from contextlib import nullcontext
+from dataclasses import dataclass
 from pathlib import Path
+import tomllib
 
 import pygame
 
 
-SIZE = (1280, 720)
-BACKGROUND = Path(__file__).with_name("assets") / "interface-background.png"
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+
+@dataclass(frozen=True)
+class Settings:
+    title: str
+    size: tuple[int, int]
+    background: Path
+
+
+def load_settings(path: Path = PROJECT_ROOT / "settings.toml") -> Settings:
+    with path.open("rb") as file:
+        game = tomllib.load(file)["game"]
+    return Settings(
+        title=game["title"],
+        size=(game["width"], game["height"]),
+        background=path.parent / game["background"],
+    )
 
 
 def background_crop(source_rect, window_size):
@@ -26,11 +44,12 @@ def fit_background(image, window_size):
 
 
 def main():
+    settings = load_settings()
     pygame.display.init()
     try:
-        pygame.display.set_mode(SIZE, pygame.RESIZABLE)
-        pygame.display.set_caption("Lantern Leaf Café")
-        image = pygame.image.load(str(BACKGROUND)).convert()
+        pygame.display.set_mode(settings.size, pygame.RESIZABLE)
+        pygame.display.set_caption(settings.title)
+        image = pygame.image.load(str(settings.background)).convert()
         live_resize = nullcontext()
         if pygame.display.get_driver() == "windows":
             from windows_resize import repaint_during_resize

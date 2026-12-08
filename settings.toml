@@ -1,0 +1,5 @@
+[game]
+title = "Lantern Leaf Café"
+width = 1280
+height = 720
+background = "assets/interface-background.png"
