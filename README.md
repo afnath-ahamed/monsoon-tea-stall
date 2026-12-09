@@ -27,7 +27,8 @@ the coin to collect a tip, worth ¥20 before upgrades. **Paper Lantern** costs �
 the tip chance from 25% to 27%. Buy up to four **Garden Stools** one at a time
 for ¥750 each. Each seat adds ¥25 per sale. **Moka Pot** costs ¥7,000, adds a
 coffee maker to the counter, earns an extra ¥200 per sale, and adds ¥20 to new tips.
-After Counter Repair, buy up to five **Ceramic Cups** for ¥300 each. The first
+**Ceramic Cup** appears in the Upgrades list after Counter Repair. Buy up to
+five cups for ¥300 each. The first
 goes on the left shelf, and the next four go across the counter. Each cup adds
 ¥30 per sale and ¥5 to new tips. Coins already on the ground keep their value.
 
