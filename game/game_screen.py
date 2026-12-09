@@ -35,12 +35,14 @@ class GameScreen:
 
     def start(self, now):
         self.preview.leaves.start(now)
+        self.preview.blink.start(now)
 
     def advance(self, now):
         leaves = self.preview.leaves
         was_visible = bool(leaves.leaves)
         leaves.update(now)
-        return was_visible or bool(leaves.leaves)
+        blink_changed = self.preview.blink.advance(now)
+        return was_visible or bool(leaves.leaves) or blink_changed
 
     def draw(self, size, text_scale):
         if self.frame_key != (size, text_scale):
