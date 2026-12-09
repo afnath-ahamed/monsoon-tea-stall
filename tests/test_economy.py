@@ -5,6 +5,23 @@ from game.economy import CERAMIC_CUP, COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SI
 
 
 class CafeEconomyTests(unittest.TestCase):
+    def test_tip_value_upgrades_stack_and_only_affect_new_coins(self):
+        economy = CafeEconomy(random=Random(1))
+        economy.advance(2000)
+        economy.balance = 8000
+        self.assertTrue(economy.buy(COUNTER_REPAIR, 2000))
+        self.assertTrue(economy.buy(CERAMIC_CUP, 2000))
+        self.assertTrue(economy.buy(MOKA_POT, 2000))
+        self.assertEqual(economy.tip_value, 45)
+        self.assertEqual(economy.pending_tip_value, 20)
+        self.assertTrue(economy.collect_tip(2000))
+        self.assertEqual(economy.last_tip, (2000, 20))
+        self.assertFalse(economy.collect_tip(2000))
+        economy.random = Random(1)
+        economy.advance(4000)
+        self.assertTrue(economy.collect_tip(4000))
+        self.assertEqual(economy.last_tip, (4000, 45))
+
     def test_five_ceramic_cups_require_the_shelf_and_add_profit_individually(self):
         economy = CafeEconomy()
         economy.balance = 1950
