@@ -9,6 +9,7 @@ from .economy import (
     AVAILABLE_UPGRADES,
     COUNTER_REPAIR,
     EARNING_POP_TIME,
+    GARDEN_STOOL,
     MAPLEWOOD_SIGN,
     PAPER_LANTERN,
     TIP_BOUNCE,
@@ -25,7 +26,7 @@ UPGRADES = (
     (COUNTER_REPAIR.name, f"Profit +¥{COUNTER_REPAIR.profit_bonus}", COUNTER_REPAIR.cost),
     (MAPLEWOOD_SIGN.name, f"Profit +¥{MAPLEWOOD_SIGN.profit_bonus}", MAPLEWOOD_SIGN.cost),
     (PAPER_LANTERN.name, f"Tip chance +{PAPER_LANTERN.tip_bonus:.0%}", PAPER_LANTERN.cost),
-    ("Garden Stool", "Profit +¥100", 3000),
+    (GARDEN_STOOL.name, f"Profit +¥{GARDEN_STOOL.profit_bonus}", GARDEN_STOOL.cost),
     ("Ceramic Dripper", "Profit +¥200", 7000),
 )
 
@@ -194,6 +195,14 @@ class CafePreview:
         self.maplewood_sign_rect.bottom += (
             self.maplewood_sign.get_height() - self.maplewood_sign.get_bounding_rect(24).bottom
         )
+        self.garden_stool = load_scene_artwork("cafe-garden-stool.png", 68)
+        # Three stools line the counter. The fourth sits beside the tip landing area.
+        self.garden_stool_rects = tuple(
+            self.garden_stool.get_rect(
+                midbottom=(self.stall_rect.left + round(self.stall_rect.width * position), self.floor_rect.top),
+            )
+            for position in (-0.31, 0.15, 0.49, 0.83)
+        )
 
     @staticmethod
     def upgrade_row(index):
@@ -250,6 +259,9 @@ class CafePreview:
         self.leaves.draw(self.scene)
         self.scene.blit(self.canopy, (0, 0))
         self.scene.blit(self.floor, self.floor_rect)
+        if GARDEN_STOOL in economy.purchased:
+            for stool_rect in self.garden_stool_rects:
+                self.scene.blit(self.garden_stool, stool_rect)
         if economy.tip_started is not None:
             self.scene.blit(self.tip_coin, self.tip_rect(self.leaves.now - economy.tip_started))
         self.draw_earnings(economy.last_sale, (self.stall_rect.right + 41, self.stall_rect.top + 45))
