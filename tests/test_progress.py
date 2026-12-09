@@ -167,11 +167,17 @@ class CafeProgressTests(unittest.TestCase):
         click_row(0)
         app.draw_frame(size)
         self.assertEqual(game.preview.layer.get_at(sample).a, 255)
+        self.assertEqual([upgrade.cost for _, upgrade in game.economy.visible_upgrades()],
+                         [150, 300, 500, 750, 1200, 7000])
+        click_row(1)
+        self.assertEqual(game.economy.purchased[CERAMIC_CUP], 1)
+        self.assertEqual(game.economy.balance, 50)
 
         resumed = self.launch()
         self.click_menu(resumed, Action.CONTINUE, 1000)
         resumed.draw_frame(size)
         self.assertEqual(resumed.game_screen.preview.layer.get_at(sample).a, 255)
+        self.assertEqual(resumed.game_screen.economy.visible_upgrades()[1][1], CERAMIC_CUP)
 
     def test_upgrade_hover_tracks_visible_rows_and_clears_on_window_leave(self):
         app = self.launch()
