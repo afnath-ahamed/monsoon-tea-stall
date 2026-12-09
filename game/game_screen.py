@@ -48,7 +48,9 @@ class GameScreen:
             self.build_frame(size, text_scale)
         row = self.upgrade_at(position, self.content_area)
         if row is not None:
-            return self.economy.buy(self.economy.visible_upgrades()[row][1], now)
+            if self.economy.buy(self.economy.visible_upgrades()[row][1], now):
+                return "purchase"
+            return None
         if self.scene_base is None or not self.scene_area.collidepoint(position):
             return
         point = (
@@ -58,7 +60,9 @@ class GameScreen:
         if self.economy.tip_started is not None:
             coin = self.preview.tip_rect(now - self.economy.tip_started)
             if coin.inflate(10, 10).collidepoint(point):
-                return self.economy.collect_tip(now)
+                if self.economy.collect_tip(now):
+                    return "tip"
+                return None
         started = self.preview.reaction_started
         if self.preview.barista_hitbox.collidepoint(point) and (started is None or now - started >= 350):
             self.preview.reaction_started = now

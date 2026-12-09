@@ -1,0 +1,82 @@
+"""Music, ambience, and short effects for the café."""
+
+import logging
+
+import pygame
+
+from .config import PROJECT_ROOT
+
+
+AUDIO_DIR = PROJECT_ROOT / "assets" / "audio"
+PLAYLIST = ("maple-morning.ogg", "lantern-evening.ogg")
+
+
+class CafeAudio:
+    def __init__(self, preferences):
+        self.available = False
+        self.music_available = False
+        self.track_index = -1
+        self.scene = "title"
+        try:
+            pygame.mixer.init()
+            self.forest = pygame.mixer.Sound(AUDIO_DIR / "forest.ogg")
+            self.effects = {
+                name: pygame.mixer.Sound(AUDIO_DIR / f"{name}.ogg")
+                for name in ("menu", "purchase", "tip")
+            }
+            pygame.mixer.set_reserved(1)
+            self.ambience = pygame.mixer.Channel(0)
+        except (OSError, pygame.error):
+            logging.getLogger(__name__).info("Café audio is unavailable", exc_info=True)
+            return
+        self.available = True
+        self.music_available = True
+        self.set_volumes(preferences)
+
+    def set_volumes(self, preferences):
+        if not self.available:
+            return
+        master = preferences.master_volume / 100
+        self.music_volume = master * preferences.music_volume / 100
+        pygame.mixer.music.set_volume(self.music_volume)
+        self.ambience_volume = master * preferences.ambience_volume / 100
+        self.update_ambience_gain()
+        for sound in self.effects.values():
+            sound.set_volume(master * preferences.effects_volume / 100)
+
+    def update_ambience_gain(self):
+        gain = 0.35 if self.scene == "paused" else 1.0
+        if self.scene != "title":
+            self.ambience.set_volume(self.ambience_volume * gain)
+
+    def play_effect(self, name):
+        if self.available:
+            self.effects[name].play()
+
+    def update(self, scene):
+        if not self.available:
+            return
+        if self.music_available and not pygame.mixer.music.get_busy():
+            self.advance_music()
+        if scene == self.scene:
+            return
+        previous, self.scene = self.scene, scene
+        if scene == "title":
+            self.ambience.fadeout(350)
+        else:
+            if previous == "title":
+                self.ambience.play(self.forest, loops=-1, fade_ms=250)
+            self.update_ambience_gain()
+
+    def advance_music(self):
+        for _ in PLAYLIST:
+            self.track_index = (self.track_index + 1) % len(PLAYLIST)
+            try:
+                pygame.mixer.music.load(str(AUDIO_DIR / PLAYLIST[self.track_index]))
+                pygame.mixer.music.set_volume(self.music_volume)
+                pygame.mixer.music.play()
+            except (OSError, pygame.error):
+                logging.getLogger(__name__).warning("Could not play café music", exc_info=True)
+            else:
+                return
+        self.music_available = False
