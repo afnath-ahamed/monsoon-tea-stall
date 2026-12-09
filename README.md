@@ -14,8 +14,9 @@ python main.py
 ```
 
 The title screen has **New Game**, **Settings**, and **Quit**, with **Continue**
-when a café save exists. Use the mouse or the arrow keys and Enter. Escape
-returns to the title from Settings or the café. New Game starts with ¥80 and
+when a café save exists. Use the mouse or the arrow keys and Enter. In the
+café, click **Pause** or press Escape for **Resume**, **Settings**, and
+**Save & Main Menu**. Sales resume when you return to the café. New Game starts with ¥80 and
 asks before replacing an existing save. Sales earn ¥10 every
 two seconds. Click **Counter Repair** once you have ¥150 to install a yellow
 counter with a wooden side shelf and add ¥20 to each future sale.

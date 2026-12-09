@@ -78,6 +78,7 @@ class CafeProgressTests(unittest.TestCase):
 
         escape = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)
         second.handle(escape, (1280, 720), 16_100)
+        self.click_menu(second, Action.SAVE_AND_TITLE, 16_100)
         self.click_menu(second, Action.START, 16_100)
         self.click_menu(second, Action.REPLACE_SAVE, 16_100)
         self.assertEqual(second.menu.screen, Screen.GAME)
@@ -124,3 +125,34 @@ class CafeProgressTests(unittest.TestCase):
             pygame.time, "get_ticks", return_value=2100
         ):
             app.run()
+
+    def test_pause_settings_resume_and_save_retry(self):
+        app = self.launch()
+        size = pygame.display.get_surface().get_size()
+        self.click_menu(app, Action.START, 0)
+        economy = app.game_screen.economy
+        position = app.pause_button_rect(size).center
+        app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=position), size, 1000)
+        self.assertEqual(app.menu.screen, Screen.PAUSED)
+        self.click_menu(app, Action.SETTINGS, 1500)
+        self.assertEqual(app.menu.screen, Screen.SETTINGS)
+        escape = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)
+        app.handle(escape, size, 20_000)
+        self.assertEqual(app.menu.screen, Screen.PAUSED)
+        self.assertEqual(app.game_time(20_000), 1000)
+        app.handle(escape, size, 21_000)
+        self.assertEqual(app.menu.screen, Screen.GAME)
+        app.game_screen.advance(app.game_time(21_999))
+        self.assertIsNone(economy.last_sale)
+        app.handle(escape, size, 22_000)
+        self.assertEqual(economy.balance, 90)
+        with patch("game.progress.write_json", side_effect=PermissionError), self.assertLogs("game.app"):
+            self.click_menu(app, Action.SAVE_AND_TITLE, 45_000)
+        self.assertEqual(app.menu.screen, Screen.PAUSED)
+        self.assertIn("retry", app.menu.notice)
+        self.click_menu(app, Action.SAVE_AND_TITLE, 50_000)
+        self.assertEqual(app.menu.screen, Screen.TITLE)
+        saved = load_progress(app.progress_path)
+        self.assertEqual((saved.balance, saved.until_sale), (90, 2000))
+        self.click_menu(app, Action.CONTINUE, 51_000)
+        self.assertEqual(app.game_screen.economy.next_sale, 53_000)
