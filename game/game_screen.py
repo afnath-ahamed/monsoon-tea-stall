@@ -36,13 +36,32 @@ class GameScreen:
     def start(self, now):
         self.preview.leaves.start(now)
         self.preview.blink.start(now)
+        self.preview.reaction_started = None
+        self.preview.reaction_age = 300
+
+    def click(self, position, size, text_scale, now):
+        if self.frame_key != (size, text_scale):
+            self.build_frame(size, text_scale)
+        if self.scene_base is None or not self.scene_area.collidepoint(position):
+            return
+        point = (
+            (position[0] - self.scene_area.x) * self.preview.scene_area.width / self.scene_area.width,
+            (position[1] - self.scene_area.y) * self.preview.scene_area.height / self.scene_area.height,
+        )
+        started = self.preview.reaction_started
+        if self.preview.barista_hitbox.collidepoint(point) and (started is None or now - started >= 350):
+            self.preview.reaction_started = now
+            self.preview.reaction_age = 0
 
     def advance(self, now):
         leaves = self.preview.leaves
         was_visible = bool(leaves.leaves)
         leaves.update(now)
         blink_changed = self.preview.blink.advance(now)
-        return was_visible or bool(leaves.leaves) or blink_changed
+        reacting = self.preview.reaction_age < 300
+        if self.preview.reaction_started is not None:
+            self.preview.reaction_age = now - self.preview.reaction_started
+        return was_visible or bool(leaves.leaves) or blink_changed or reacting
 
     def draw(self, size, text_scale):
         if self.frame_key != (size, text_scale):

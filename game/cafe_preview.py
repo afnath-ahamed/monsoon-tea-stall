@@ -70,6 +70,20 @@ def place_barista(stall):
 
     scale = stall.width * 0.40 / 800
     size = (round(crop.width * scale), round(crop.height * scale))
+    mask = pygame.mask.from_surface(cat, 1)
+    marks = pygame.mask.Mask(cat.get_size())
+    for point in ((1061, 642), (1106, 713), (1092, 793)):
+        marks.draw(mask.connected_component((point[0] - crop.x, point[1] - crop.y)), (0, 0))
+    components = marks.get_bounding_rects()
+    marks_bounds = components[0].unionall(components)
+    marks_mask = marks.to_surface(setcolor="white", unsetcolor=(0, 0, 0, 0))
+    effect = cat.copy()
+    effect.blit(marks_mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    cat.blit(marks_mask, (0, 0), special_flags=pygame.BLEND_RGBA_SUB)
+    effect = pygame.transform.smoothscale(
+        effect.subsurface(marks_bounds),
+        (round(marks_bounds.width * scale), round(marks_bounds.height * scale)),
+    )
     frames = [pygame.transform.smoothscale(cat, size)]
     eyes = [pygame.Rect(x - crop.x, 704 - crop.y, 190, 190) for x in (360, 693)]
     clean = cat.copy()
@@ -92,7 +106,9 @@ def place_barista(stall):
     counter = stall.top + round(stall.height * 0.64)
     position = (stall.centerx - round((620 - crop.x) * scale),
                 counter - round((counter_y - crop.y) * scale))
-    return frames, position
+    effect_position = (position[0] + round(marks_bounds.centerx * scale),
+                       position[1] + round(marks_bounds.centery * scale))
+    return frames, position, effect, effect_position
 
 
 class BaristaBlink:
@@ -134,7 +150,10 @@ class CafePreview:
         self.floor_rect = self.floor.get_rect(bottomleft=(0, self.scene_area.height))
         self.stall = load_scene_artwork("cafe-stall.png", round(self.scene_area.width * 0.52))
         self.stall_rect = self.stall.get_rect(midbottom=(self.scene_area.width // 2, self.floor_rect.top))
-        self.barista, self.barista_position = place_barista(self.stall_rect)
+        self.barista, self.barista_position, self.reaction, self.reaction_center = place_barista(self.stall_rect)
+        self.barista_hitbox = self.barista[0].get_bounding_rect(24).move(self.barista_position).inflate(20, 18)
+        self.reaction_started = None
+        self.reaction_age = 300
         self.blink = BaristaBlink()
         self.scene = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         self.scene_mask = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
@@ -151,6 +170,13 @@ class CafePreview:
         self.scene.blit(self.backdrop, (0, 0))
         self.scene.blit(self.stall, self.stall_rect)
         self.scene.blit(self.barista[self.blink.frame], self.barista_position)
+        if self.reaction_age < 300:
+            pop = min(1, self.reaction_age / 70)
+            scale = 0.72 + 0.34 * pop
+            effect = pygame.transform.smoothscale_by(self.reaction, scale)
+            effect.set_alpha(round(255 * min(1, (300 - self.reaction_age) / 170)))
+            x, y = self.reaction_center
+            self.scene.blit(effect, effect.get_rect(center=(x + round(3 * pop), y - round(2 * pop))))
         self.leaves.draw(self.scene)
         self.scene.blit(self.canopy, (0, 0))
         self.scene.blit(self.floor, self.floor_rect)

@@ -189,6 +189,8 @@ class Application:
         if self.menu.screen is Screen.GAME:
             if event.type == pygame.KEYDOWN and self.preferences.bindings.matches("back", event.key):
                 self.menu.show(Screen.TITLE)
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                self.game_screen.click(event.pos, size, self.preferences.text_scale, now)
             return True
         if self.menu.screen is Screen.SETTINGS:
             preferences = self.preview.preferences if self.preview else self.preferences
