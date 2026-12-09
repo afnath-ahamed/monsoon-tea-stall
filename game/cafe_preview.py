@@ -7,6 +7,7 @@ import pygame
 from .config import PROJECT_ROOT
 from .economy import (
     AVAILABLE_UPGRADES,
+    CERAMIC_CUP,
     COUNTER_REPAIR,
     EARNING_POP_TIME,
     GARDEN_STOOL,
@@ -29,6 +30,7 @@ UPGRADES = (
     (PAPER_LANTERN.name, f"Tip chance +{PAPER_LANTERN.tip_bonus:.0%}", PAPER_LANTERN.cost),
     (GARDEN_STOOL.name, f"Profit +¥{GARDEN_STOOL.profit_bonus}", GARDEN_STOOL.cost),
     (MOKA_POT.name, f"Profit +¥{MOKA_POT.profit_bonus}", MOKA_POT.cost),
+    (CERAMIC_CUP.name, f"Profit +¥{CERAMIC_CUP.profit_bonus}", CERAMIC_CUP.cost),
 )
 
 
@@ -168,6 +170,8 @@ class CafePreview:
         shelf_edge = self.counter_rect.left
         shelf_top = self.counter_rect.top
         self.shelf_rect = pygame.Rect(shelf_edge - 56, shelf_top, 65, 14)
+        self.ceramic_cup = load_scene_artwork("cafe-ceramic-cup.png", 32)
+        self.ceramic_cup_rect = self.ceramic_cup.get_rect(midbottom=(shelf_edge - 26, shelf_top + 2))
         support_anchor = self.stall_rect.left + round(self.stall_rect.width * 0.08)
         self.shelf_support = (
             (shelf_edge - 44, self.shelf_rect.bottom - 2),
@@ -221,7 +225,7 @@ class CafePreview:
 
     @staticmethod
     def upgrade_row(index):
-        return pygame.Rect(68, 252 + 62 * index, 375, 54)
+        return pygame.Rect(68, 248 + 56 * index, 375, 50)
 
     def tip_rect(self, age):
         origin = pygame.Vector2(self.stall_rect.left + 18, self.counter_rect.top - 14)
@@ -263,6 +267,8 @@ class CafePreview:
             pygame.draw.rect(self.scene, "#cd855d", self.shelf_rect, border_radius=7)
             pygame.draw.rect(self.scene, "#301621", self.shelf_rect, width=3, border_radius=7)
             self.scene.blit(self.repaired_counter, self.counter_rect)
+        if CERAMIC_CUP in economy.purchased:
+            self.scene.blit(self.ceramic_cup, self.ceramic_cup_rect)
         if PAPER_LANTERN in economy.purchased:
             hook = self.lantern_rect.midtop
             pygame.draw.line(self.scene, "#301621", hook, (self.stall_rect.left + 22, hook[1]), 4)
@@ -340,6 +346,10 @@ class CafePreview:
             price_area = pygame.Rect(details.right + 2, row.top, row.right - details.right - 2, row.height)
             upgrade = AVAILABLE_UPGRADES.get(index)
             count = economy.purchased.get(upgrade, 0)
+            locked = (upgrade is not None and upgrade.prerequisite is not None
+                      and upgrade.prerequisite not in economy.purchased)
+            if locked:
+                description = f"Requires {upgrade.prerequisite.name}"
             if upgrade == GARDEN_STOOL:
                 name = f"{name} ({count}/{upgrade.quantity_limit})"
             color = "#654635" if upgrade is not None and economy.can_buy(upgrade) else "#59464d"
@@ -349,6 +359,8 @@ class CafePreview:
             text(description, 20, pygame.Rect(details.left + 14, row.top + 29, 226, 19), color="#69574e")
             sold_out = upgrade is not None and count == upgrade.quantity_limit
             label = "Purchased" if sold_out else f"¥{price:,}"
+            if locked:
+                label = "Locked"
             text(label, 28, price_area.inflate(-14, -10), "#fff5e9", anchor="center")
 
         balance = pygame.Rect(35, 623, 441, 61)
