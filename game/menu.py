@@ -17,6 +17,7 @@ class Screen(Enum):
     TITLE = auto()
     SETTINGS = auto()
     GAME = auto()
+    CONFIRM_NEW_GAME = auto()
 
 
 class Action(Enum):
@@ -24,6 +25,8 @@ class Action(Enum):
     SETTINGS = auto()
     QUIT = auto()
     BACK = auto()
+    CONTINUE = auto()
+    REPLACE_SAVE = auto()
 
 
 class Menu:
@@ -36,6 +39,8 @@ class Menu:
         self.screen = Screen.TITLE
         self.focus = 0
         self.background = None
+        self.has_progress = False
+        self.notice = ""
         typography = theme.typography
         font_file = str(typography.font_file) if typography.font_file else None
         self.heading_font = pygame.font.Font(font_file, typography.heading_size)
@@ -56,8 +61,13 @@ class Menu:
 
     def buttons(self, fullscreen):
         if self.screen is Screen.TITLE:
-            return [("Start Game", Action.START), ("Settings", Action.SETTINGS),
-                    ("Quit", Action.QUIT)]
+            buttons = [("New Game", Action.START), ("Settings", Action.SETTINGS),
+                       ("Quit", Action.QUIT)]
+            if self.has_progress:
+                buttons.insert(0, ("Continue", Action.CONTINUE))
+            return buttons
+        if self.screen is Screen.CONFIRM_NEW_GAME:
+            return [("Cancel", Action.BACK), ("Replace Save", Action.REPLACE_SAVE)]
         return [("Back to Title", Action.BACK)]
 
     def layout(self, size, fullscreen):
@@ -133,11 +143,19 @@ class Menu:
             pygame.draw.rect(panel, palette.panel, card, border_radius=radius)
             if border:
                 pygame.draw.rect(panel, palette.panel_border, card, width=border, border_radius=radius)
-            heading = self.title if self.screen is Screen.TITLE else "Settings"
+            heading = "Replace saved café?" if self.screen is Screen.CONFIRM_NEW_GAME else self.title
             self.draw_scaled_text(
                 panel, heading, self.heading_font, palette.heading_text,
                 (area.width // 2, round(style.heading_y * scale)), area.width * 0.84, scale,
             )
+            notice = self.notice
+            if self.screen is Screen.CONFIRM_NEW_GAME:
+                notice = "New Game will erase your saved café progress."
+            if notice:
+                self.draw_scaled_text(
+                    panel, notice, self.button_font, palette.heading_text,
+                    (area.width // 2, area.height - round(21 * scale)), area.width * 0.86, scale * 0.76,
+                )
 
         for index, (label, _, rect) in enumerate(buttons):
             if not rect.width or not rect.height:

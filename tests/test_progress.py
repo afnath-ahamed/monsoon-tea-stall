@@ -1,0 +1,123 @@
+from contextlib import ExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import pygame
+
+from game.app import Application
+from game.config import load_settings, load_theme
+from game.economy import COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SIGN, MOKA_POT, PAPER_LANTERN
+from game.menu import Action, Screen
+from game.progress import load_progress
+
+
+class CafeProgressTests(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        self.prefs = Path(directory) / "preferences.json"
+        self.enterContext(patch.dict("os.environ", {"SDL_VIDEODRIVER": "dummy"}))
+        pygame.display.init()
+        pygame.font.init()
+        self.addCleanup(pygame.quit)
+        self.hook = self.enterContext(ExitStack())
+
+    def launch(self):
+        return Application(load_settings(), load_theme(), self.prefs, self.hook)
+
+    def click_menu(self, app, action, now):
+        size = pygame.display.get_surface().get_size()
+        area, buttons = app.menu.layout(size, False)
+        rect = next(rect for _, candidate, rect in buttons if candidate is action)
+        event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=rect.move(area.topleft).center)
+        return app.handle(event, size, now)
+
+    def test_relaunch_continue_cancel_and_replace(self):
+        first = self.launch()
+        self.click_menu(first, Action.START, 100)
+        self.assertEqual(first.menu.screen, Screen.GAME)
+        self.assertEqual(load_progress(first.progress_path).balance, 80)
+        economy = first.game_screen.economy
+        economy.balance = 20_000
+        for upgrade in (COUNTER_REPAIR, MAPLEWOOD_SIGN, PAPER_LANTERN, MOKA_POT, GARDEN_STOOL, GARDEN_STOOL):
+            self.assertTrue(economy.buy(upgrade, 100))
+        economy.tip_started = 800
+        self.assertFalse(first.handle(pygame.event.Event(pygame.QUIT), (1280, 720), 1100))
+        original = first.progress_path.read_bytes()
+
+        second = self.launch()
+        self.click_menu(second, Action.START, 15_000)
+        self.assertEqual(second.menu.screen, Screen.CONFIRM_NEW_GAME)
+        self.assertEqual(second.menu.focus, 0)
+        self.click_menu(second, Action.BACK, 15_100)
+        self.assertEqual(second.progress_path.read_bytes(), original)
+        self.click_menu(second, Action.CONTINUE, 16_000)
+        restored = second.game_screen.economy
+        self.assertEqual(restored.balance, economy.balance)
+        self.assertEqual(restored.purchased, economy.purchased)
+        self.assertEqual(restored.earned_per_sale, 330)
+        self.assertAlmostEqual(restored.tip_chance, 0.27)
+        self.assertEqual(restored.next_sale, 17_000)
+        self.assertIsNotNone(restored.tip_started)
+        second.draw_frame((1280, 720))
+        scene_area = second.game_screen.scene_area
+        preview = second.game_screen.preview
+        coin = preview.tip_rect(1000).center
+        point = (scene_area.x + round(coin[0] * scene_area.w / preview.scene_area.w),
+                 scene_area.y + round(coin[1] * scene_area.h / preview.scene_area.h))
+        click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=point)
+        second.handle(click, (1280, 720), 16_001)
+        second.handle(click, (1280, 720), 16_002)
+        saved = load_progress(second.progress_path)
+        self.assertFalse(saved.pending_tip)
+        self.assertEqual(saved.balance, economy.balance + 20)
+
+        escape = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)
+        second.handle(escape, (1280, 720), 16_100)
+        self.click_menu(second, Action.START, 16_100)
+        self.click_menu(second, Action.REPLACE_SAVE, 16_100)
+        self.assertEqual(second.menu.screen, Screen.GAME)
+        fresh = load_progress(second.progress_path)
+        self.assertEqual((fresh.balance, fresh.purchases, fresh.pending_tip), (80, {}, False))
+
+    def test_corrupt_save_requires_confirmation_and_failed_replace_preserves_it(self):
+        path = self.prefs.with_name("cafe-save.json")
+        path.write_text("{broken", encoding="utf-8")
+        app = self.launch()
+        self.assertFalse(app.menu.has_progress)
+        self.assertIn("Could not load", app.menu.notice)
+        self.click_menu(app, Action.START, 100)
+        self.assertEqual(app.menu.screen, Screen.CONFIRM_NEW_GAME)
+        with patch("game.progress.write_json", side_effect=PermissionError), self.assertLogs("game.app"):
+            self.click_menu(app, Action.REPLACE_SAVE, 100)
+        self.assertEqual(app.menu.screen, Screen.TITLE)
+        self.assertEqual(path.read_text(encoding="utf-8"), "{broken")
+
+    def test_live_sale_and_purchase_are_saved_before_exit(self):
+        app = self.launch()
+        size = pygame.display.get_surface().get_size()
+        self.click_menu(app, Action.START, 0)
+        game = app.game_screen
+        game.economy.balance = 140
+        observed = []
+
+        def events():
+            if not observed:
+                observed.append(None)
+                return []
+            self.assertEqual(load_progress(app.progress_path).balance, 150)
+            area = game.content_area
+            row = game.preview.upgrade_row(0)
+            point = (area.x + round(row.centerx * area.w / game.preview.size[0]),
+                     area.y + round(row.centery * area.h / game.preview.size[1]))
+            app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=point), size, 2100)
+            saved = load_progress(app.progress_path)
+            self.assertEqual(saved.balance, 0)
+            self.assertEqual(saved.purchases, {COUNTER_REPAIR: 1})
+            return [pygame.event.Event(pygame.QUIT)]
+
+        with patch.object(pygame.event, "get", side_effect=events), patch.object(
+            pygame.time, "get_ticks", return_value=2100
+        ):
+            app.run()
