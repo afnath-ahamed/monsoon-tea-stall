@@ -165,6 +165,16 @@ class CafePreview:
         self.counter_rect = self.repaired_counter.get_rect(
             midtop=(self.stall_rect.centerx, self.stall_rect.top + round(self.stall_rect.height * 0.635)),
         )
+        shelf_edge = self.counter_rect.left
+        shelf_top = self.counter_rect.top
+        self.shelf_rect = pygame.Rect(shelf_edge - 56, shelf_top, 65, 14)
+        support_anchor = self.stall_rect.left + round(self.stall_rect.width * 0.08)
+        self.shelf_support = (
+            (shelf_edge - 44, self.shelf_rect.bottom - 2),
+            (shelf_edge - 31, self.shelf_rect.bottom - 2),
+            (support_anchor, shelf_top + 42),
+            (support_anchor, shelf_top + 53),
+        )
         self.moka_pot = load_scene_artwork("cafe-moka-pot.png", 38)
         self.moka_pot_rect = self.moka_pot.get_rect(
             midbottom=(self.stall_rect.left + round(self.stall_rect.width * 0.83), self.counter_rect.top + 2),
@@ -248,6 +258,10 @@ class CafePreview:
             self.scene.blit(self.maplewood_banner, self.maplewood_banner_rect)
             self.scene.blit(self.maplewood_sign, self.maplewood_sign_rect)
         if COUNTER_REPAIR in economy.purchased:
+            pygame.draw.polygon(self.scene, "#ad6549", self.shelf_support)
+            pygame.draw.polygon(self.scene, "#301621", self.shelf_support, width=3)
+            pygame.draw.rect(self.scene, "#cd855d", self.shelf_rect, border_radius=7)
+            pygame.draw.rect(self.scene, "#301621", self.shelf_rect, width=3, border_radius=7)
             self.scene.blit(self.repaired_counter, self.counter_rect)
         if PAPER_LANTERN in economy.purchased:
             hook = self.lantern_rect.midtop

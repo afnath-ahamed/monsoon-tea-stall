@@ -17,8 +17,9 @@ The title screen has **New Game**, **Settings**, and **Quit**, with **Continue**
 when a café save exists. Use the mouse or the arrow keys and Enter. Escape
 returns to the title from Settings or the café. New Game starts with ¥80 and
 asks before replacing an existing save. Sales earn ¥10 every
-two seconds. Click **Counter Repair** once you have ¥150 to replace the counter
-and add ¥20 to each future sale. **Maplewood Sign** costs ¥500, adds ¥50 to each
+two seconds. Click **Counter Repair** once you have ¥150 to install a yellow
+counter with a wooden side shelf and add ¥20 to each future sale.
+**Maplewood Sign** costs ¥500, adds ¥50 to each
 future sale, and puts up a hanging banner and a sign beside the stall.
 Occasionally a sale drops a gold coin. Click
 the coin to collect a ¥20 tip. **Paper Lantern** costs ¥1,200 and increases
