@@ -18,12 +18,13 @@ class Upgrade:
     cost: int
     profit_bonus: int = 0
     tip_bonus: float = 0
+    quantity_limit: int = 1
 
 
 COUNTER_REPAIR = Upgrade("Counter Repair", 150, 20)
 PAPER_LANTERN = Upgrade("Paper Lantern", 1200, tip_bonus=0.02)
 MAPLEWOOD_SIGN = Upgrade("Maplewood Sign", 500, profit_bonus=50)
-GARDEN_STOOL = Upgrade("Garden Stool", 3000, profit_bonus=100)
+GARDEN_STOOL = Upgrade("Garden Stool", 750, profit_bonus=25, quantity_limit=4)
 AVAILABLE_UPGRADES = {0: COUNTER_REPAIR, 1: MAPLEWOOD_SIGN, 2: PAPER_LANTERN, 3: GARDEN_STOOL}
 
 
@@ -32,7 +33,7 @@ class CafeEconomy:
         self.balance = 80
         self.earned_per_sale = 10
         self.tip_chance = TIP_CHANCE
-        self.purchased = set()
+        self.purchased = {}
         self.next_sale = now + SALE_INTERVAL
         self.last_sale = None
         self.random = Random() if random is None else random
@@ -59,14 +60,14 @@ class CafeEconomy:
         return True
 
     def can_buy(self, upgrade):
-        return upgrade not in self.purchased and self.balance >= upgrade.cost
+        return self.purchased.get(upgrade, 0) < upgrade.quantity_limit and self.balance >= upgrade.cost
 
     def buy(self, upgrade, now):
         self.advance(now)
         if not self.can_buy(upgrade):
             return False
         self.balance -= upgrade.cost
-        self.purchased.add(upgrade)
+        self.purchased[upgrade] = self.purchased.get(upgrade, 0) + 1
         self.earned_per_sale += upgrade.profit_bonus
         self.tip_chance += upgrade.tip_bonus
         return True

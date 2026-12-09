@@ -196,12 +196,12 @@ class CafePreview:
             self.maplewood_sign.get_height() - self.maplewood_sign.get_bounding_rect(24).bottom
         )
         self.garden_stool = load_scene_artwork("cafe-garden-stool.png", 68)
-        # Three stools line the counter. The fourth sits beside the tip landing area.
+        # Fill the counter starting from the center, then place the stool beside the tip area.
         self.garden_stool_rects = tuple(
             self.garden_stool.get_rect(
                 midbottom=(self.stall_rect.left + round(self.stall_rect.width * position), self.floor_rect.top),
             )
-            for position in (-0.22, 0.15, 0.49, 0.83)
+            for position in (0.49, 0.15, 0.83, -0.22)
         )
 
     @staticmethod
@@ -259,9 +259,9 @@ class CafePreview:
         self.leaves.draw(self.scene)
         self.scene.blit(self.canopy, (0, 0))
         self.scene.blit(self.floor, self.floor_rect)
-        if GARDEN_STOOL in economy.purchased:
-            for stool_rect in self.garden_stool_rects:
-                self.scene.blit(self.garden_stool, stool_rect)
+        stool_count = economy.purchased.get(GARDEN_STOOL, 0)
+        for stool_rect in self.garden_stool_rects[:stool_count]:
+            self.scene.blit(self.garden_stool, stool_rect)
         if economy.tip_started is not None:
             self.scene.blit(self.tip_coin, self.tip_rect(self.leaves.now - economy.tip_started))
         self.draw_earnings(economy.last_sale, (self.stall_rect.right + 41, self.stall_rect.top + 45))
@@ -270,7 +270,7 @@ class CafePreview:
         return self.scene
 
     def draw(self, text_scale, economy):
-        layer_key = text_scale, economy.balance, frozenset(economy.purchased)
+        layer_key = text_scale, economy.balance, frozenset(economy.purchased.items())
         if self.layer_key == layer_key:
             return self.layer
 
@@ -318,12 +318,16 @@ class CafePreview:
             details = pygame.Rect(row.left + 3, row.top + 3, 254, row.height - 6)
             price_area = pygame.Rect(details.right + 2, row.top, row.right - details.right - 2, row.height)
             upgrade = AVAILABLE_UPGRADES.get(index)
+            count = economy.purchased.get(upgrade, 0)
+            if upgrade == GARDEN_STOOL:
+                name = f"{name} ({count}/{upgrade.quantity_limit})"
             color = "#654635" if upgrade is not None and economy.can_buy(upgrade) else "#59464d"
             pygame.draw.rect(layer, color, row, border_radius=10)
             pygame.draw.rect(layer, colors.panel, details, border_radius=8)
             text(name, 28, pygame.Rect(details.left + 14, row.top + 4, 226, 26))
             text(description, 20, pygame.Rect(details.left + 14, row.top + 29, 226, 19), color="#69574e")
-            label = "Purchased" if upgrade in economy.purchased else f"¥{price:,}"
+            sold_out = upgrade is not None and count == upgrade.quantity_limit
+            label = "Purchased" if sold_out else f"¥{price:,}"
             text(label, 28, price_area.inflate(-14, -10), "#fff5e9", anchor="center")
 
         balance = pygame.Rect(35, 623, 441, 61)

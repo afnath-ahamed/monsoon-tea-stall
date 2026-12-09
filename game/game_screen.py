@@ -89,7 +89,7 @@ class GameScreen:
         return was_visible or bool(leaves.leaves) or blink_changed or reacting or sale_changed or sale_animating or tip_animating
 
     def cache_key(self, size, text_scale):
-        return size, text_scale, self.economy.balance, frozenset(self.economy.purchased)
+        return size, text_scale, self.economy.balance, frozenset(self.economy.purchased.items())
 
     def draw(self, size, text_scale):
         if self.frame_key != self.cache_key(size, text_scale):

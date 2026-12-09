@@ -5,20 +5,27 @@ from game.economy import COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SIGN, PAPER_LAN
 
 
 class CafeEconomyTests(unittest.TestCase):
-    def test_garden_stool_costs_yen_once_and_stacks_with_profit_upgrades(self):
+    def test_garden_stools_are_bought_individually_and_stack_with_profit_upgrades(self):
         economy = CafeEconomy()
-        economy.balance = 3649
+        economy.balance = 1399
         self.assertTrue(economy.buy(COUNTER_REPAIR, 0))
         self.assertTrue(economy.buy(MAPLEWOOD_SIGN, 0))
         self.assertFalse(economy.buy(GARDEN_STOOL, 1999))
         self.assertTrue(economy.buy(GARDEN_STOOL, 2000))
+        self.assertEqual(economy.purchased[GARDEN_STOOL], 1)
         self.assertEqual(economy.last_sale, (2000, 80))
         self.assertEqual(economy.balance, 79)
-        economy.balance = 3000
-        self.assertFalse(economy.buy(GARDEN_STOOL, 2000))
         economy.advance(4000)
-        self.assertEqual(economy.last_sale, (4000, 180))
-        self.assertEqual(economy.balance, 3180)
+        self.assertEqual(economy.last_sale, (4000, 105))
+        economy.balance = 3000
+        for count in range(2, 5):
+            self.assertTrue(economy.buy(GARDEN_STOOL, 4000))
+            self.assertEqual(economy.purchased[GARDEN_STOOL], count)
+        self.assertEqual(economy.balance, 750)
+        self.assertFalse(economy.buy(GARDEN_STOOL, 4000))
+        economy.advance(6000)
+        self.assertEqual(economy.last_sale, (6000, 180))
+        self.assertEqual(economy.balance, 930)
 
     def test_maplewood_sign_costs_yen_once_and_stacks_with_repair(self):
         economy = CafeEconomy()
