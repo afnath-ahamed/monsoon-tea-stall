@@ -1,10 +1,15 @@
 """Session economy for automatic sales and café upgrades."""
 
 from dataclasses import dataclass
+from random import Random
 
 
 SALE_INTERVAL = 2000
 EARNING_POP_TIME = 1050
+TIP_VALUE = 20
+TIP_CHANCE = 0.25
+TIP_FLIGHT = 550
+TIP_BOUNCE = 210
 
 
 @dataclass(frozen=True)
@@ -18,12 +23,15 @@ COUNTER_REPAIR = Upgrade("Counter Repair", 150, 20)
 
 
 class CafeEconomy:
-    def __init__(self, now=0):
+    def __init__(self, now=0, *, random=None):
         self.balance = 80
         self.earned_per_sale = 10
         self.purchased = set()
         self.next_sale = now + SALE_INTERVAL
         self.last_sale = None
+        self.random = Random() if random is None else random
+        self.tip_started = None
+        self.last_tip = None
 
     def advance(self, now):
         if now < self.next_sale:
@@ -32,6 +40,16 @@ class CafeEconomy:
         self.balance += sales * self.earned_per_sale
         self.next_sale += sales * SALE_INTERVAL
         self.last_sale = (self.next_sale - SALE_INTERVAL, self.earned_per_sale)
+        if self.tip_started is None and self.random.random() < TIP_CHANCE:
+            self.tip_started = self.last_sale[0]
+        return True
+
+    def collect_tip(self, now):
+        if self.tip_started is None or now < self.tip_started:
+            return False
+        self.tip_started = None
+        self.balance += TIP_VALUE
+        self.last_tip = (now, TIP_VALUE)
         return True
 
     def can_buy(self, upgrade):

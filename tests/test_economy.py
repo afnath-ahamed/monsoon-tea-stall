@@ -1,4 +1,5 @@
 import unittest
+from random import Random
 
 from game.economy import COUNTER_REPAIR, CafeEconomy
 
@@ -16,3 +17,16 @@ class CafeEconomyTests(unittest.TestCase):
         economy.advance(26_100)
         self.assertFalse(economy.buy(COUNTER_REPAIR, 26_100))
         self.assertEqual(economy.balance, 180)
+
+    def test_tip_waits_for_collection_and_pays_only_once(self):
+        economy = CafeEconomy(random=Random(1))
+        self.assertFalse(economy.collect_tip(1999))
+        economy.advance(2000)
+        self.assertEqual(economy.tip_started, 2000)
+        economy.advance(4000)
+        self.assertEqual(economy.tip_started, 2000)
+        self.assertTrue(economy.collect_tip(4100))
+        self.assertEqual(economy.balance, 120)
+        self.assertEqual(economy.last_tip, (4100, 20))
+        self.assertFalse(economy.collect_tip(4101))
+        self.assertEqual(economy.balance, 120)
