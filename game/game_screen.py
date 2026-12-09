@@ -3,7 +3,7 @@
 import pygame
 
 from .cafe_preview import CafePreview
-from .economy import COUNTER_REPAIR, EARNING_POP_TIME, CafeEconomy
+from .economy import COUNTER_REPAIR, EARNING_POP_TIME, TIP_BOUNCE, TIP_FLIGHT, CafeEconomy
 
 
 # Panel dimensions and offsets measured in the reference layout.
@@ -59,6 +59,11 @@ class GameScreen:
             (position[0] - self.scene_area.x) * self.preview.scene_area.width / self.scene_area.width,
             (position[1] - self.scene_area.y) * self.preview.scene_area.height / self.scene_area.height,
         )
+        if self.economy.tip_started is not None:
+            coin = self.preview.tip_rect(now - self.economy.tip_started)
+            if coin.inflate(10, 10).collidepoint(point):
+                self.economy.collect_tip(now)
+                return
         started = self.preview.reaction_started
         if self.preview.barista_hitbox.collidepoint(point) and (started is None or now - started >= 350):
             self.preview.reaction_started = now
@@ -69,13 +74,18 @@ class GameScreen:
         sale_changed = self.economy.advance(now)
         leaves = self.preview.leaves
         sale_animating = previous_sale is not None and leaves.now - previous_sale[0] < EARNING_POP_TIME
+        tip = self.economy.tip_started
+        tip_animating = (
+            (tip is not None and leaves.now - tip < TIP_FLIGHT + TIP_BOUNCE)
+            or (self.economy.last_tip is not None and leaves.now - self.economy.last_tip[0] < EARNING_POP_TIME)
+        )
         was_visible = bool(leaves.leaves)
         leaves.update(now)
         blink_changed = self.preview.blink.advance(now)
         reacting = self.preview.reaction_age < 300
         if self.preview.reaction_started is not None:
             self.preview.reaction_age = now - self.preview.reaction_started
-        return was_visible or bool(leaves.leaves) or blink_changed or reacting or sale_changed or sale_animating
+        return was_visible or bool(leaves.leaves) or blink_changed or reacting or sale_changed or sale_animating or tip_animating
 
     def cache_key(self, size, text_scale):
         return size, text_scale, self.economy.balance, frozenset(self.economy.purchased)

@@ -5,7 +5,7 @@ from random import Random
 import pygame
 
 from .config import PROJECT_ROOT
-from .economy import COUNTER_REPAIR, EARNING_POP_TIME
+from .economy import COUNTER_REPAIR, EARNING_POP_TIME, TIP_BOUNCE, TIP_FLIGHT
 from .falling_leaves import FallingLeaves
 
 
@@ -171,10 +171,39 @@ class CafePreview:
         self.layer = None
         self.layer_key = None
         self.earnings_font = pygame.font.Font(str(TITLE_FONT), 30)
+        self.tip_coin = load_scene_artwork("cafe-tip-coin.png", 38)
 
     @staticmethod
     def upgrade_row(index):
         return pygame.Rect(68, 252 + 62 * index, 375, 54)
+
+    def tip_rect(self, age):
+        origin = pygame.Vector2(self.stall_rect.left + 18, self.counter_rect.top - 14)
+        ground = self.floor_rect.top - (self.tip_coin.get_height() + 1) // 2
+        landing = pygame.Vector2(self.stall_rect.left - 52, ground)
+        flight = max(0, min(1, age / TIP_FLIGHT))
+        point = origin.lerp(landing, flight)
+        point.y -= 42 * 4 * flight * (1 - flight)
+        bounce = max(0, min(1, (age - TIP_FLIGHT) / TIP_BOUNCE))
+        point.y -= 13 * 4 * bounce * (1 - bounce)
+        point.x -= 9 * bounce
+        return self.tip_coin.get_rect(center=(round(point.x), round(point.y)))
+
+    def draw_earnings(self, event, origin):
+        if event is None:
+            return
+        started, amount = event
+        age = self.leaves.now - started
+        if not 0 <= age < EARNING_POP_TIME:
+            return
+        label = f"+¥{amount:,}"
+        opacity = round(255 * min(1, (EARNING_POP_TIME - age) / 400))
+        x, y = origin
+        y -= round(age * 0.045)
+        for color, offset in (("#301621", 2), ("#fff0c2", 0)):
+            ink = self.earnings_font.render(label, True, color).convert_alpha()
+            ink.set_alpha(opacity)
+            self.scene.blit(ink, ink.get_rect(center=(x + offset, y + offset)))
 
     def draw_scene(self, economy):
         self.scene.blit(self.backdrop, (0, 0))
@@ -192,18 +221,10 @@ class CafePreview:
         self.leaves.draw(self.scene)
         self.scene.blit(self.canopy, (0, 0))
         self.scene.blit(self.floor, self.floor_rect)
-        if economy.last_sale is not None:
-            started, amount = economy.last_sale
-            age = self.leaves.now - started
-            if 0 <= age < EARNING_POP_TIME:
-                label = f"+¥{amount:,}"
-                ink = self.earnings_font.render(label, True, "#fff0c2").convert_alpha()
-                shadow = self.earnings_font.render(label, True, "#301621").convert_alpha()
-                opacity = round(255 * min(1, (EARNING_POP_TIME - age) / 400))
-                pos = (self.stall_rect.right + 41, self.stall_rect.top + 45 - round(age * 0.045))
-                for label_surface, center in ((shadow, (pos[0] + 2, pos[1] + 2)), (ink, pos)):
-                    label_surface.set_alpha(opacity)
-                    self.scene.blit(label_surface, label_surface.get_rect(center=center))
+        if economy.tip_started is not None:
+            self.scene.blit(self.tip_coin, self.tip_rect(self.leaves.now - economy.tip_started))
+        self.draw_earnings(economy.last_sale, (self.stall_rect.right + 41, self.stall_rect.top + 45))
+        self.draw_earnings(economy.last_tip, (self.stall_rect.left - 61, self.floor_rect.top - 35))
         self.scene.blit(self.scene_mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         return self.scene
 
