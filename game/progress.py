@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import json
 
 from .economy import (
-    COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SIGN, MOKA_POT, PAPER_LANTERN,
+    CERAMIC_CUP, COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SIGN, MOKA_POT, PAPER_LANTERN,
     SALE_INTERVAL, TIP_BOUNCE, TIP_FLIGHT, CafeEconomy, Upgrade,
 )
 from .preferences import write_json
@@ -12,6 +12,7 @@ from .preferences import write_json
 
 SAVE_VERSION = 1
 UPGRADE_IDS = {
+    "ceramic_cup": CERAMIC_CUP,
     "counter_repair": COUNTER_REPAIR,
     "garden_stool": GARDEN_STOOL,
     "maplewood_sign": MAPLEWOOD_SIGN,
@@ -76,4 +77,6 @@ def load_progress(path):
         if upgrade is None or type(count) is not int or not 1 <= count <= upgrade.quantity_limit:
             raise ValueError("Invalid café upgrade quantity")
         owned[upgrade] = count
+    if any(upgrade.prerequisite is not None and upgrade.prerequisite not in owned for upgrade in owned):
+        raise ValueError("Missing café upgrade prerequisite")
     return Progress(balance, owned, until_sale, pending_tip)

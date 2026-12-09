@@ -19,6 +19,7 @@ class Upgrade:
     profit_bonus: int = 0
     tip_bonus: float = 0
     quantity_limit: int = 1
+    prerequisite: "Upgrade | None" = None
 
 
 COUNTER_REPAIR = Upgrade("Counter Repair", 150, 20)
@@ -26,12 +27,14 @@ PAPER_LANTERN = Upgrade("Paper Lantern", 1200, tip_bonus=0.02)
 MAPLEWOOD_SIGN = Upgrade("Maplewood Sign", 500, profit_bonus=50)
 GARDEN_STOOL = Upgrade("Garden Stool", 750, profit_bonus=25, quantity_limit=4)
 MOKA_POT = Upgrade("Moka Pot", 7000, profit_bonus=200)
+CERAMIC_CUP = Upgrade("Ceramic Cup", 300, profit_bonus=30, prerequisite=COUNTER_REPAIR)
 AVAILABLE_UPGRADES = {
     0: COUNTER_REPAIR,
     1: MAPLEWOOD_SIGN,
     2: PAPER_LANTERN,
     3: GARDEN_STOOL,
     4: MOKA_POT,
+    5: CERAMIC_CUP,
 }
 
 
@@ -67,7 +70,11 @@ class CafeEconomy:
         return True
 
     def can_buy(self, upgrade):
-        return self.purchased.get(upgrade, 0) < upgrade.quantity_limit and self.balance >= upgrade.cost
+        return (
+            (upgrade.prerequisite is None or upgrade.prerequisite in self.purchased)
+            and self.purchased.get(upgrade, 0) < upgrade.quantity_limit
+            and self.balance >= upgrade.cost
+        )
 
     def buy(self, upgrade, now):
         self.advance(now)
