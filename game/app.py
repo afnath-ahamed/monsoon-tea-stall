@@ -63,6 +63,7 @@ class Application:
         self.settings_origin = Screen.TITLE
         self.paused_at = None
         self.paused_duration = 0
+        self.game_pointer = None
         self.window = None
         try:
             self.update_window_mode(self.windowed_size, self.preferences.fullscreen)
@@ -184,7 +185,9 @@ class Application:
 
     def draw_frame(self, size):
         if self.menu.screen is Screen.GAME:
-            frame = self.game_screen.draw(size, self.preferences.text_scale).copy()
+            frame = self.game_screen.draw(
+                size, self.preferences.text_scale, self.game_pointer, self.preferences.high_contrast,
+            ).copy()
             self.draw_pause_button(frame)
             if self.save_failed:
                 notice = ("Save failed. Close again to quit without saving." if self.quit_save_failed
@@ -254,11 +257,13 @@ class Application:
     def resume_game(self, now):
         self.paused_duration += now - self.paused_at
         self.paused_at = None
+        self.game_pointer = pygame.mouse.get_pos()
         self.menu.show(Screen.GAME)
 
     def enter_game(self, now, economy):
         self.paused_at = None
         self.paused_duration = 0
+        self.game_pointer = pygame.mouse.get_pos()
         self.game_screen.start(now, economy)
         self.menu.show(Screen.GAME)
 
@@ -309,6 +314,10 @@ class Application:
                     return True
             return False
         if self.menu.screen is Screen.GAME:
+            if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
+                self.game_pointer = event.pos
+            elif event.type in (pygame.WINDOWLEAVE, pygame.WINDOWFOCUSLOST):
+                self.game_pointer = None
             if event.type == pygame.KEYDOWN and self.preferences.bindings.matches("back", event.key):
                 self.pause_game(now)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:

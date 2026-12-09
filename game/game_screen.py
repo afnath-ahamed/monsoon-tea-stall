@@ -44,15 +44,11 @@ class GameScreen:
         self.preview.reaction_age = 300
 
     def click(self, position, size, text_scale, now):
-        if self.frame_key != self.cache_key(size, text_scale):
+        if self.frame_key is None or self.frame_key[0] != size:
             self.build_frame(size, text_scale)
-        if self.content_area.collidepoint(position):
-            width, height = self.preview.size
-            point = ((position[0] - self.content_area.x) * width / self.content_area.width,
-                     (position[1] - self.content_area.y) * height / self.content_area.height)
-            for row_index, (_, upgrade) in enumerate(self.economy.visible_upgrades()):
-                if self.preview.upgrade_row(row_index).collidepoint(point):
-                    return self.economy.buy(upgrade, now)
+        row = self.upgrade_at(position, self.content_area)
+        if row is not None:
+            return self.economy.buy(self.economy.visible_upgrades()[row][1], now)
         if self.scene_base is None or not self.scene_area.collidepoint(position):
             return
         point = (
@@ -86,19 +82,33 @@ class GameScreen:
             self.preview.reaction_age = now - self.preview.reaction_started
         return was_visible or bool(leaves.leaves) or blink_changed or reacting or sale_changed or sale_animating or tip_animating
 
-    def cache_key(self, size, text_scale):
-        return size, text_scale, self.economy.balance, frozenset(self.economy.purchased.items())
+    def upgrade_at(self, position, area):
+        if position is None or not area.collidepoint(position):
+            return None
+        width, height = self.preview.size
+        point = ((position[0] - area.x) * width / area.width,
+                 (position[1] - area.y) * height / area.height)
+        for index, _ in enumerate(self.economy.visible_upgrades()):
+            if self.preview.upgrade_row(index).collidepoint(point):
+                return index
+        return None
 
-    def draw(self, size, text_scale):
-        if self.frame_key != self.cache_key(size, text_scale):
-            self.build_frame(size, text_scale)
+    def cache_key(self, size, text_scale, hover, high_contrast):
+        return size, text_scale, self.economy.balance, frozenset(self.economy.purchased.items()), hover, high_contrast
+
+    def draw(self, size, text_scale, pointer=None, high_contrast=False):
+        panel, scale = panel_geometry(size)
+        border = max(1, round(PANEL_BORDER * scale))
+        hover = self.upgrade_at(pointer, panel.inflate(-2 * border, -2 * border))
+        if self.frame_key != self.cache_key(size, text_scale, hover, high_contrast):
+            self.build_frame(size, text_scale, hover, high_contrast)
         if self.scene_base is not None:
             scene = pygame.transform.smoothscale(self.preview.draw_scene(self.economy), self.scene_area.size)
             self.frame.blit(self.scene_base, self.scene_area)
             self.frame.blit(scene, self.scene_area)
         return self.frame
 
-    def build_frame(self, size, text_scale):
+    def build_frame(self, size, text_scale, hover=None, high_contrast=False):
         frame = self.fit_background(self.background, size)
         self.scene_base = None
         panel, scale = panel_geometry(size)
@@ -112,7 +122,9 @@ class GameScreen:
             pygame.draw.rect(frame, PANEL_EDGE, panel, border_radius=radius)
 
             paper = self.fit_background(self.leaf_pattern, inner.size).convert_alpha()
-            contents = pygame.transform.smoothscale(self.preview.draw(text_scale, self.economy), inner.size)
+            contents = pygame.transform.smoothscale(
+                self.preview.draw(text_scale, self.economy, hover, high_contrast), inner.size,
+            )
             paper.blit(contents, (0, 0))
             mask = pygame.Surface(inner.size, pygame.SRCALPHA)
             pygame.draw.rect(mask, "white", mask.get_rect(), border_radius=max(0, radius - border))
@@ -130,4 +142,4 @@ class GameScreen:
                 self.scene_base = frame.subsurface(self.scene_area).copy()
 
         self.frame = frame
-        self.frame_key = self.cache_key(size, text_scale)
+        self.frame_key = self.cache_key(size, text_scale, hover, high_contrast)

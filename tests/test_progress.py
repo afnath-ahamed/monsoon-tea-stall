@@ -173,6 +173,33 @@ class CafeProgressTests(unittest.TestCase):
         resumed.draw_frame(size)
         self.assertEqual(resumed.game_screen.preview.layer.get_at(sample).a, 255)
 
+    def test_upgrade_hover_tracks_visible_rows_and_clears_on_window_leave(self):
+        app = self.launch()
+        self.click_menu(app, Action.START, 0)
+        game = app.game_screen
+        game.economy.balance = 150
+        for size in ((1280, 720), (480, 720)):
+            app.draw_frame(size)
+            area = game.content_area
+            preview = game.preview
+            for index, expected in ((0, preview.theme.settings_active_accent),
+                                    (1, preview.theme.palette.panel_border), (5, None)):
+                row = preview.upgrade_row(index)
+                point = (area.x + round(row.centerx * area.w / preview.size[0]),
+                         area.y + round(row.centery * area.h / preview.size[1]))
+                app.handle(pygame.event.Event(pygame.MOUSEMOTION, pos=point), size, 100)
+                app.draw_frame(size)
+                sample = (row.right - 2, row.centery)
+                if expected is None:
+                    self.assertEqual(preview.layer.get_at(sample).a, 0)
+                else:
+                    self.assertEqual(preview.layer.get_at(sample), pygame.Color(expected))
+                app.handle(pygame.event.Event(pygame.WINDOWLEAVE), size, 100)
+                app.draw_frame(size)
+                if expected is not None:
+                    self.assertNotEqual(preview.layer.get_at(sample), pygame.Color(expected))
+        self.assertEqual(game.economy.balance, 150)
+
     def test_pause_settings_resume_and_save_retry(self):
         app = self.launch()
         size = pygame.display.get_surface().get_size()
