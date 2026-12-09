@@ -81,8 +81,10 @@ class CafeEconomy:
         return upgrade.prerequisite is None or upgrade.prerequisite in self.purchased
 
     def visible_upgrades(self):
-        return [(index, upgrade) for index, upgrade in AVAILABLE_UPGRADES.items()
-                if self.is_unlocked(upgrade)]
+        return sorted(
+            ((index, upgrade) for index, upgrade in AVAILABLE_UPGRADES.items() if self.is_unlocked(upgrade)),
+            key=lambda entry: entry[1].cost,
+        )
 
     def can_buy(self, upgrade):
         return (
