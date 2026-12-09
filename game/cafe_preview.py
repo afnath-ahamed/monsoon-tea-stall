@@ -305,8 +305,8 @@ class CafePreview:
         self.scene.blit(self.scene_mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         return self.scene
 
-    def draw(self, text_scale, economy):
-        layer_key = text_scale, economy.balance, frozenset(economy.purchased.items())
+    def draw(self, text_scale, economy, hover=None, high_contrast=False):
+        layer_key = text_scale, economy.balance, frozenset(economy.purchased.items()), hover, high_contrast
         if self.layer_key == layer_key:
             return self.layer
 
@@ -359,9 +359,15 @@ class CafePreview:
             count = economy.purchased.get(upgrade, 0)
             if upgrade.quantity_limit > 1:
                 name = f"{name} ({count}/{upgrade.quantity_limit})"
-            color = "#654635" if economy.can_buy(upgrade) else "#59464d"
+            can_buy = economy.can_buy(upgrade)
+            color = "#654635" if can_buy else "#59464d"
             pygame.draw.rect(layer, color, row, border_radius=10)
             pygame.draw.rect(layer, colors.panel, details, border_radius=8)
+            if row_index == hover:
+                outline = self.theme.settings_active_accent if can_buy else colors.panel_border
+                if high_contrast:
+                    outline = self.theme.strong_focus
+                pygame.draw.rect(layer, outline, row, width=3, border_radius=10)
             text(name, 28, pygame.Rect(details.left + 14, row.top + 4, 226, 26))
             text(description, 20, pygame.Rect(details.left + 14, row.top + 29, 226, 19), color="#69574e")
             sold_out = count == upgrade.quantity_limit
