@@ -143,6 +143,36 @@ class CafeProgressTests(unittest.TestCase):
         ):
             app.run()
 
+    def test_cup_row_reveals_after_repair_and_stays_visible_on_continue(self):
+        app = self.launch()
+        size = pygame.display.get_surface().get_size()
+        self.click_menu(app, Action.START, 0)
+        game = app.game_screen
+        game.economy.balance = 500
+        cup_row = game.preview.upgrade_row(5)
+        sample = (cup_row.right - 10, cup_row.centery)
+
+        def click_row(index):
+            app.draw_frame(size)
+            area = game.content_area
+            row = game.preview.upgrade_row(index)
+            point = (area.x + round(row.centerx * area.w / game.preview.size[0]),
+                     area.y + round(row.centery * area.h / game.preview.size[1]))
+            app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=point), size, 100)
+
+        app.draw_frame(size)
+        self.assertEqual(game.preview.layer.get_at(sample).a, 0)
+        click_row(5)
+        self.assertEqual(game.economy.balance, 500)
+        click_row(0)
+        app.draw_frame(size)
+        self.assertEqual(game.preview.layer.get_at(sample).a, 255)
+
+        resumed = self.launch()
+        self.click_menu(resumed, Action.CONTINUE, 1000)
+        resumed.draw_frame(size)
+        self.assertEqual(resumed.game_screen.preview.layer.get_at(sample).a, 255)
+
     def test_pause_settings_resume_and_save_retry(self):
         app = self.launch()
         size = pygame.display.get_surface().get_size()

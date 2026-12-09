@@ -3,7 +3,7 @@
 import pygame
 
 from .cafe_preview import CafePreview
-from .economy import AVAILABLE_UPGRADES, EARNING_POP_TIME, TIP_BOUNCE, TIP_FLIGHT, CafeEconomy
+from .economy import EARNING_POP_TIME, TIP_BOUNCE, TIP_FLIGHT, CafeEconomy
 
 
 # Panel dimensions and offsets measured in the reference layout.
@@ -50,8 +50,8 @@ class GameScreen:
             width, height = self.preview.size
             point = ((position[0] - self.content_area.x) * width / self.content_area.width,
                      (position[1] - self.content_area.y) * height / self.content_area.height)
-            for index, upgrade in AVAILABLE_UPGRADES.items():
-                if self.preview.upgrade_row(index).collidepoint(point):
+            for row_index, (_, upgrade) in enumerate(self.economy.visible_upgrades()):
+                if self.preview.upgrade_row(row_index).collidepoint(point):
                     return self.economy.buy(upgrade, now)
         if self.scene_base is None or not self.scene_area.collidepoint(position):
             return

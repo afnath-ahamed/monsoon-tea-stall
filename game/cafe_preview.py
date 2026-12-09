@@ -6,7 +6,6 @@ import pygame
 
 from .config import PROJECT_ROOT
 from .economy import (
-    AVAILABLE_UPGRADES,
     CERAMIC_CUP,
     COUNTER_REPAIR,
     EARNING_POP_TIME,
@@ -336,7 +335,9 @@ class CafePreview:
                  anchor="midright", font_path=TITLE_FONT)
         layer.blit(self.sign, self.sign.get_rect(midleft=(title.right + 15, 77)))
 
-        list_area = pygame.Rect(35, 160, 441, 440)
+        upgrades = economy.visible_upgrades()
+        list_area = pygame.Rect(35, 160, 441, 0)
+        list_area.height = self.upgrade_row(len(upgrades) - 1).bottom + 22 - list_area.top
         pygame.draw.rect(layer, "#eee3d8", list_area, border_radius=19)
         pygame.draw.rect(layer, "#8b7777", list_area, width=3, border_radius=19)
         inset = list_area.inflate(-28, -28)
@@ -350,27 +351,21 @@ class CafePreview:
             draw_dash_line(layer, dash, start, end)
         text("Upgrades", 40, pygame.Rect(68, 186, 345, 43))
         draw_dash_line(layer, dash, (68, 234), (443, 234))
-        for index, (name, description, price) in enumerate(UPGRADES):
-            row = self.upgrade_row(index)
+        for row_index, (index, upgrade) in enumerate(upgrades):
+            name, description, price = UPGRADES[index]
+            row = self.upgrade_row(row_index)
             details = pygame.Rect(row.left + 3, row.top + 3, 254, row.height - 6)
             price_area = pygame.Rect(details.right + 2, row.top, row.right - details.right - 2, row.height)
-            upgrade = AVAILABLE_UPGRADES.get(index)
             count = economy.purchased.get(upgrade, 0)
-            locked = (upgrade is not None and upgrade.prerequisite is not None
-                      and upgrade.prerequisite not in economy.purchased)
-            if locked:
-                description = f"Requires {upgrade.prerequisite.name}"
-            if upgrade is not None and upgrade.quantity_limit > 1:
+            if upgrade.quantity_limit > 1:
                 name = f"{name} ({count}/{upgrade.quantity_limit})"
-            color = "#654635" if upgrade is not None and economy.can_buy(upgrade) else "#59464d"
+            color = "#654635" if economy.can_buy(upgrade) else "#59464d"
             pygame.draw.rect(layer, color, row, border_radius=10)
             pygame.draw.rect(layer, colors.panel, details, border_radius=8)
             text(name, 28, pygame.Rect(details.left + 14, row.top + 4, 226, 26))
             text(description, 20, pygame.Rect(details.left + 14, row.top + 29, 226, 19), color="#69574e")
-            sold_out = upgrade is not None and count == upgrade.quantity_limit
+            sold_out = count == upgrade.quantity_limit
             label = "Purchased" if sold_out else f"¥{price:,}"
-            if locked:
-                label = "Locked"
             text(label, 28, price_area.inflate(-14, -10), "#fff5e9", anchor="center")
 
         balance = pygame.Rect(35, 623, 441, 61)

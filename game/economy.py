@@ -77,9 +77,16 @@ class CafeEconomy:
         self.pending_tip_value = None
         return True
 
+    def is_unlocked(self, upgrade):
+        return upgrade.prerequisite is None or upgrade.prerequisite in self.purchased
+
+    def visible_upgrades(self):
+        return [(index, upgrade) for index, upgrade in AVAILABLE_UPGRADES.items()
+                if self.is_unlocked(upgrade)]
+
     def can_buy(self, upgrade):
         return (
-            (upgrade.prerequisite is None or upgrade.prerequisite in self.purchased)
+            self.is_unlocked(upgrade)
             and self.purchased.get(upgrade, 0) < upgrade.quantity_limit
             and self.balance >= upgrade.cost
         )
