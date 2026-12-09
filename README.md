@@ -18,7 +18,8 @@ use the arrow keys and Enter. Escape returns to the title from Settings or the
 game screen. Start Game begins a new café session with ¥80. Sales earn ¥10 every
 two seconds. Click **Counter Repair** once you have ¥150 to replace the counter
 and add ¥20 to each future sale. Occasionally a sale drops a gold coin. Click
-the coin to collect a ¥20 tip. The other upgrade rows are previews.
+the coin to collect a ¥20 tip. **Paper Lantern** costs ¥1,200 and increases
+the tip chance from 25% to 27%. The other upgrade rows are previews.
 
 ## Settings
 

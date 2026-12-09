@@ -16,16 +16,20 @@ TIP_BOUNCE = 210
 class Upgrade:
     name: str
     cost: int
-    profit_bonus: int
+    profit_bonus: int = 0
+    tip_bonus: float = 0
 
 
 COUNTER_REPAIR = Upgrade("Counter Repair", 150, 20)
+PAPER_LANTERN = Upgrade("Paper Lantern", 1200, tip_bonus=0.02)
+AVAILABLE_UPGRADES = {0: COUNTER_REPAIR, 2: PAPER_LANTERN}
 
 
 class CafeEconomy:
     def __init__(self, now=0, *, random=None):
         self.balance = 80
         self.earned_per_sale = 10
+        self.tip_chance = TIP_CHANCE
         self.purchased = set()
         self.next_sale = now + SALE_INTERVAL
         self.last_sale = None
@@ -40,7 +44,7 @@ class CafeEconomy:
         self.balance += sales * self.earned_per_sale
         self.next_sale += sales * SALE_INTERVAL
         self.last_sale = (self.next_sale - SALE_INTERVAL, self.earned_per_sale)
-        if self.tip_started is None and self.random.random() < TIP_CHANCE:
+        if self.tip_started is None and self.random.random() < self.tip_chance:
             self.tip_started = self.last_sale[0]
         return True
 
@@ -62,4 +66,5 @@ class CafeEconomy:
         self.balance -= upgrade.cost
         self.purchased.add(upgrade)
         self.earned_per_sale += upgrade.profit_bonus
+        self.tip_chance += upgrade.tip_bonus
         return True
