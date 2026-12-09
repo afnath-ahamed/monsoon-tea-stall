@@ -116,8 +116,9 @@ class MenuTests(unittest.TestCase):
         enter = key(pygame.K_RETURN)
         escape = key(pygame.K_ESCAPE)
         right = key(pygame.K_RIGHT)
-        events = [[], [key(pygame.K_DOWN), enter], [right], [escape], [right], [enter],
-                  [escape], [enter], [click], [escape], [escape]]
+        down = key(pygame.K_DOWN)
+        events = [[], [down, enter], [right], [escape], [right], [enter],
+                  [escape], [enter], [click], [escape], [down, down, enter], [escape]]
         with TemporaryDirectory() as directory:
             preference_file = Path(directory) / "preferences.json"
             with (
@@ -134,5 +135,5 @@ class MenuTests(unittest.TestCase):
             (Screen.SETTINGS, True, False), (Screen.SETTINGS, False, False),
             (Screen.SETTINGS, True, False), (Screen.SETTINGS, False, True),
             (Screen.TITLE, False, True), (Screen.GAME, False, True),
-            (Screen.GAME, False, True), (Screen.TITLE, False, True),
+            (Screen.GAME, False, True), (Screen.PAUSED, False, True), (Screen.TITLE, False, True),
         ])

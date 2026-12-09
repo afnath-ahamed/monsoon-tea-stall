@@ -8,7 +8,7 @@ from pygame._sdl2 import Window
 
 from .config import load_settings, load_theme
 from .economy import CafeEconomy
-from .game_screen import GameScreen
+from .game_screen import GameScreen, panel_geometry
 from .menu import Action, Menu, Screen
 from .preferences import Preferences, load_preferences, preferences_path, save_preferences
 from .progress import Progress, load_progress
@@ -61,6 +61,8 @@ class Application:
         self.preferences = replace(loaded, window_size=self.windowed_size)
         self.preview = None
         self.settings_origin = Screen.TITLE
+        self.paused_at = None
+        self.paused_duration = 0
         self.window = None
         try:
             self.update_window_mode(self.windowed_size, self.preferences.fullscreen)
@@ -182,9 +184,9 @@ class Application:
 
     def draw_frame(self, size):
         if self.menu.screen is Screen.GAME:
-            frame = self.game_screen.draw(size, self.preferences.text_scale)
+            frame = self.game_screen.draw(size, self.preferences.text_scale).copy()
+            self.draw_pause_button(frame)
             if self.save_failed:
-                frame = frame.copy()
                 notice = ("Save failed. Close again to quit without saving." if self.quit_save_failed
                           else "Could not save progress. Retrying during play.")
                 self.menu.draw_scaled_text(
@@ -193,6 +195,12 @@ class Application:
                     size[0] * 0.9, 0.8,
                 )
             return frame
+        if self.menu.screen is Screen.PAUSED:
+            frame = self.game_screen.draw(size, self.preferences.text_scale).copy()
+            shade = pygame.Surface(size)
+            shade.set_alpha(145)
+            frame.blit(shade, (0, 0))
+            return self.menu.draw(size, self.preferences.fullscreen, frame)
         if self.menu.screen is not Screen.SETTINGS:
             return self.menu.draw(size, self.preferences.fullscreen)
         frame = self.menu.background_frame(size)
@@ -203,6 +211,56 @@ class Application:
             preferences = self.preview.preferences
         self.settings.draw(frame, preferences, seconds)
         return frame
+
+    def pause_button_rect(self, size):
+        panel, scale = panel_geometry(size)
+        scale *= self.preferences.ui_scale / 100
+        gap = max(1, round(10 * scale))
+        height = min(max(1, panel.top - 2 * gap), max(1, round(38 * scale)))
+        width = min(panel.width, max(1, round(96 * scale)))
+        button = pygame.Rect(0, 0, width, height)
+        button.bottomright = (panel.right, max(height, panel.top - gap))
+        return button
+
+    def draw_pause_button(self, frame):
+        button = self.pause_button_rect(frame.get_size())
+        if not button.width:
+            return
+        palette = self.menu.theme.palette
+        radius = max(1, button.height // 4)
+        hovered = button.collidepoint(pygame.mouse.get_pos())
+        fill = palette.primary_button if hovered else palette.panel
+        text = palette.primary_text if hovered else palette.heading_text
+        border = self.menu.theme.strong_focus if hovered and self.preferences.high_contrast else palette.panel_border
+        pygame.draw.rect(frame, fill, button, border_radius=radius)
+        pygame.draw.rect(frame, border, button, width=max(1, button.height // 18), border_radius=radius)
+        self.menu.draw_scaled_text(
+            frame, "Pause", self.menu.button_font, text, button.center, button.width * 0.8,
+            button.height / 42,
+        )
+
+    def game_time(self, now):
+        return (now if self.paused_at is None else self.paused_at) - self.paused_duration
+
+    def pause_game(self, now):
+        self.paused_at = now
+        game_now = self.game_time(now)
+        sale_due = game_now >= self.game_screen.economy.next_sale
+        self.game_screen.advance(game_now)
+        if sale_due:
+            self.save_progress(game_now)
+        self.menu.show(Screen.PAUSED)
+
+    def resume_game(self, now):
+        self.paused_duration += now - self.paused_at
+        self.paused_at = None
+        self.menu.show(Screen.GAME)
+
+    def enter_game(self, now, economy):
+        self.paused_at = None
+        self.paused_duration = 0
+        self.game_screen.start(now, economy)
+        self.menu.show(Screen.GAME)
 
     def open_settings(self):
         self.settings_origin = self.menu.screen
@@ -230,27 +288,34 @@ class Application:
     def new_game(self, now):
         economy = CafeEconomy(now)
         if self.save_progress(now, economy):
-            self.game_screen.start(now, economy)
-            self.menu.show(Screen.GAME)
+            self.enter_game(now, economy)
         else:
             self.menu.show(Screen.TITLE)
 
     def handle(self, event, size, now):
         if event.type == pygame.QUIT:
-            if self.menu.screen is Screen.GAME:
+            if self.menu.screen is Screen.GAME or self.paused_at is not None:
                 if self.quit_save_failed:
                     return False
-                self.game_screen.economy.advance(now)
-                if not self.save_progress(now):
+                game_now = self.game_time(now)
+                self.game_screen.economy.advance(game_now)
+                if not self.save_progress(game_now):
                     self.quit_save_failed = True
+                    if self.paused_at is not None:
+                        if self.preview is not None:
+                            self.resolve_preview(keep=False)
+                        self.menu.show(Screen.PAUSED)
+                        self.menu.notice = "Save failed. Close again to quit without saving."
                     return True
             return False
         if self.menu.screen is Screen.GAME:
             if event.type == pygame.KEYDOWN and self.preferences.bindings.matches("back", event.key):
-                self.game_screen.economy.advance(now)
-                if self.save_progress(now):
-                    self.menu.show(Screen.TITLE)
+                self.pause_game(now)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if self.pause_button_rect(size).collidepoint(event.pos):
+                    self.pause_game(now)
+                    return True
+                now = self.game_time(now)
                 economy = self.game_screen.economy
                 sale_due = now >= economy.next_sale
                 changed = self.game_screen.click(event.pos, size, self.preferences.text_scale, now)
@@ -279,8 +344,15 @@ class Application:
         elif action is Action.REPLACE_SAVE:
             self.new_game(now)
         elif action is Action.CONTINUE and self.progress is not None:
-            self.game_screen.start(now, self.progress.resume(now))
-            self.menu.show(Screen.GAME)
+            self.enter_game(now, self.progress.resume(now))
+        elif action is Action.RESUME or (action is Action.BACK and self.menu.screen is Screen.PAUSED):
+            self.resume_game(now)
+        elif action is Action.SAVE_AND_TITLE:
+            if self.save_progress(self.game_time(now)):
+                self.paused_at = None
+                self.menu.show(Screen.TITLE)
+            else:
+                self.menu.notice = "Could not save. Select Save & Main Menu to retry."
         elif action is Action.SETTINGS:
             self.open_settings()
         elif action is Action.BACK:
@@ -305,10 +377,11 @@ class Application:
             seconds = None if not self.preview else ceil((self.preview.deadline - now) / 1000)
             animating = False
             if self.menu.screen is Screen.GAME:
-                sale_due = now >= self.game_screen.economy.next_sale
-                animating = self.game_screen.advance(now)
+                game_now = self.game_time(now)
+                sale_due = game_now >= self.game_screen.economy.next_sale
+                animating = self.game_screen.advance(game_now)
                 if sale_due:
-                    self.save_progress(now)
+                    self.save_progress(game_now)
             if all(screen.get_size()) and (redraw or events or animating or seconds != last_seconds):
                 screen.blit(self.draw_frame(screen.get_size()), (0, 0))
                 pygame.display.flip()

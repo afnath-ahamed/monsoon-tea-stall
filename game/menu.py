@@ -17,6 +17,7 @@ class Screen(Enum):
     TITLE = auto()
     SETTINGS = auto()
     GAME = auto()
+    PAUSED = auto()
     CONFIRM_NEW_GAME = auto()
 
 
@@ -27,6 +28,8 @@ class Action(Enum):
     BACK = auto()
     CONTINUE = auto()
     REPLACE_SAVE = auto()
+    RESUME = auto()
+    SAVE_AND_TITLE = auto()
 
 
 class Menu:
@@ -68,6 +71,9 @@ class Menu:
             return buttons
         if self.screen is Screen.CONFIRM_NEW_GAME:
             return [("Cancel", Action.BACK), ("Replace Save", Action.REPLACE_SAVE)]
+        if self.screen is Screen.PAUSED:
+            return [("Resume", Action.RESUME), ("Settings", Action.SETTINGS),
+                    ("Save & Main Menu", Action.SAVE_AND_TITLE)]
         return [("Back to Title", Action.BACK)]
 
     def layout(self, size, fullscreen):
@@ -129,8 +135,9 @@ class Menu:
             self.background = self.fit_background(self.image, size)
         return self.background.copy()
 
-    def draw(self, size, fullscreen):
-        frame = self.background_frame(size)
+    def draw(self, size, fullscreen, frame=None):
+        if frame is None:
+            frame = self.background_frame(size)
         area, buttons = self.layout(size, fullscreen)
         style = self.theme.layout
         palette = self.theme.palette
@@ -144,6 +151,8 @@ class Menu:
             if border:
                 pygame.draw.rect(panel, palette.panel_border, card, width=border, border_radius=radius)
             heading = "Replace saved café?" if self.screen is Screen.CONFIRM_NEW_GAME else self.title
+            if self.screen is Screen.PAUSED:
+                heading = "Paused"
             self.draw_scaled_text(
                 panel, heading, self.heading_font, palette.heading_text,
                 (area.width // 2, round(style.heading_y * scale)), area.width * 0.84, scale,
@@ -160,7 +169,7 @@ class Menu:
         for index, (label, _, rect) in enumerate(buttons):
             if not rect.width or not rect.height:
                 continue
-            primary = self.screen is Screen.TITLE and index == 0
+            primary = self.screen in (Screen.TITLE, Screen.PAUSED) and index == 0
             focused = index == self.focus
             radius = round(style.button_radius * scale)
             fill = palette.primary_button if primary else palette.button
