@@ -42,7 +42,8 @@ class CafeProgressTests(unittest.TestCase):
         economy.balance = 20_000
         for upgrade in (COUNTER_REPAIR, MAPLEWOOD_SIGN, PAPER_LANTERN, MOKA_POT, GARDEN_STOOL, GARDEN_STOOL):
             self.assertTrue(economy.buy(upgrade, 100))
-        self.assertTrue(economy.buy(CERAMIC_CUP, 100))
+        for _ in range(3):
+            self.assertTrue(economy.buy(CERAMIC_CUP, 100))
         economy.tip_started = 800
         self.assertFalse(first.handle(pygame.event.Event(pygame.QUIT), (1280, 720), 1100))
         original = first.progress_path.read_bytes()
@@ -57,8 +58,8 @@ class CafeProgressTests(unittest.TestCase):
         restored = second.game_screen.economy
         self.assertEqual(restored.balance, economy.balance)
         self.assertEqual(restored.purchased, economy.purchased)
-        self.assertEqual(restored.earned_per_sale, 360)
-        self.assertEqual(restored.purchased[CERAMIC_CUP], 1)
+        self.assertEqual(restored.earned_per_sale, 420)
+        self.assertEqual(restored.purchased[CERAMIC_CUP], 3)
         self.assertAlmostEqual(restored.tip_chance, 0.27)
         self.assertEqual(restored.next_sale, 17_000)
         self.assertIsNotNone(restored.tip_started)

@@ -27,7 +27,7 @@ PAPER_LANTERN = Upgrade("Paper Lantern", 1200, tip_bonus=0.02)
 MAPLEWOOD_SIGN = Upgrade("Maplewood Sign", 500, profit_bonus=50)
 GARDEN_STOOL = Upgrade("Garden Stool", 750, profit_bonus=25, quantity_limit=4)
 MOKA_POT = Upgrade("Moka Pot", 7000, profit_bonus=200)
-CERAMIC_CUP = Upgrade("Ceramic Cup", 300, profit_bonus=30, prerequisite=COUNTER_REPAIR)
+CERAMIC_CUP = Upgrade("Ceramic Cup", 300, profit_bonus=30, quantity_limit=5, prerequisite=COUNTER_REPAIR)
 AVAILABLE_UPGRADES = {
     0: COUNTER_REPAIR,
     1: MAPLEWOOD_SIGN,

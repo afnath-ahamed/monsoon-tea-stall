@@ -5,17 +5,20 @@ from game.economy import CERAMIC_CUP, COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SI
 
 
 class CafeEconomyTests(unittest.TestCase):
-    def test_ceramic_cup_requires_shelf_and_adds_profit_once(self):
+    def test_five_ceramic_cups_require_the_shelf_and_add_profit_individually(self):
         economy = CafeEconomy()
-        economy.balance = 750
+        economy.balance = 1950
         self.assertFalse(economy.buy(CERAMIC_CUP, 0))
-        self.assertEqual(economy.balance, 750)
+        self.assertEqual(economy.balance, 1950)
         self.assertTrue(economy.buy(COUNTER_REPAIR, 0))
-        self.assertTrue(economy.buy(CERAMIC_CUP, 0))
+        for count in range(1, 6):
+            self.assertTrue(economy.buy(CERAMIC_CUP, 0))
+            self.assertEqual(economy.purchased[CERAMIC_CUP], count)
+            self.assertEqual(economy.earned_per_sale, 30 + 30 * count)
         self.assertFalse(economy.buy(CERAMIC_CUP, 0))
         self.assertEqual(economy.balance, 300)
         economy.advance(2000)
-        self.assertEqual(economy.last_sale, (2000, 60))
+        self.assertEqual(economy.last_sale, (2000, 180))
 
     def test_moka_pot_costs_yen_once_and_applies_to_future_sales(self):
         economy = CafeEconomy()

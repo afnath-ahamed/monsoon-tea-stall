@@ -171,7 +171,15 @@ class CafePreview:
         shelf_top = self.counter_rect.top
         self.shelf_rect = pygame.Rect(shelf_edge - 56, shelf_top, 65, 14)
         self.ceramic_cup = load_scene_artwork("cafe-ceramic-cup.png", 32)
-        self.ceramic_cup_rect = self.ceramic_cup.get_rect(midbottom=(shelf_edge - 26, shelf_top + 2))
+        counter_cup_centers = (0.14, 0.29, 0.47, 0.70)
+        cup_centers = (shelf_edge - 26,) + tuple(
+            self.counter_rect.left + round(self.counter_rect.width * position)
+            for position in counter_cup_centers
+        )
+        self.ceramic_cup_rects = tuple(
+            self.ceramic_cup.get_rect(midbottom=(center, shelf_top + 2))
+            for center in cup_centers
+        )
         support_anchor = self.stall_rect.left + round(self.stall_rect.width * 0.08)
         self.shelf_support = (
             (shelf_edge - 44, self.shelf_rect.bottom - 2),
@@ -267,8 +275,6 @@ class CafePreview:
             pygame.draw.rect(self.scene, "#cd855d", self.shelf_rect, border_radius=7)
             pygame.draw.rect(self.scene, "#301621", self.shelf_rect, width=3, border_radius=7)
             self.scene.blit(self.repaired_counter, self.counter_rect)
-        if CERAMIC_CUP in economy.purchased:
-            self.scene.blit(self.ceramic_cup, self.ceramic_cup_rect)
         if PAPER_LANTERN in economy.purchased:
             hook = self.lantern_rect.midtop
             pygame.draw.line(self.scene, "#301621", hook, (self.stall_rect.left + 22, hook[1]), 4)
@@ -283,6 +289,9 @@ class CafePreview:
             self.scene.blit(effect, effect.get_rect(center=(x + round(3 * pop), y - round(2 * pop))))
         if MOKA_POT in economy.purchased:
             self.scene.blit(self.moka_pot, self.moka_pot_rect)
+        cup_count = economy.purchased.get(CERAMIC_CUP, 0)
+        for cup_rect in self.ceramic_cup_rects[:cup_count]:
+            self.scene.blit(self.ceramic_cup, cup_rect)
         self.leaves.draw(self.scene)
         self.scene.blit(self.canopy, (0, 0))
         self.scene.blit(self.floor, self.floor_rect)
@@ -350,7 +359,7 @@ class CafePreview:
                       and upgrade.prerequisite not in economy.purchased)
             if locked:
                 description = f"Requires {upgrade.prerequisite.name}"
-            if upgrade == GARDEN_STOOL:
+            if upgrade is not None and upgrade.quantity_limit > 1:
                 name = f"{name} ({count}/{upgrade.quantity_limit})"
             color = "#654635" if upgrade is not None and economy.can_buy(upgrade) else "#59464d"
             pygame.draw.rect(layer, color, row, border_radius=10)
