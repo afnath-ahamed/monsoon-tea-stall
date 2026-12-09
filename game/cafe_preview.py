@@ -171,7 +171,8 @@ class CafePreview:
         shelf_top = self.counter_rect.top
         self.shelf_rect = pygame.Rect(shelf_edge - 56, shelf_top, 65, 14)
         self.ceramic_cup = load_scene_artwork("cafe-ceramic-cup.png", 32)
-        counter_cup_centers = (0.14, 0.29, 0.47, 0.70)
+        # Leave clear spaces for the barista's two paws along the counter edge.
+        counter_cup_centers = (0.075, 0.21, 0.50, 0.77)
         cup_centers = (shelf_edge - 26,) + tuple(
             self.counter_rect.left + round(self.counter_rect.width * position)
             for position in counter_cup_centers
@@ -189,7 +190,7 @@ class CafePreview:
         )
         self.moka_pot = load_scene_artwork("cafe-moka-pot.png", 38)
         self.moka_pot_rect = self.moka_pot.get_rect(
-            midbottom=(self.stall_rect.left + round(self.stall_rect.width * 0.83), self.counter_rect.top + 2),
+            midbottom=(self.stall_rect.left + round(self.stall_rect.width * 0.89), self.counter_rect.top + 2),
         )
         self.barista, self.barista_position, self.reaction, self.reaction_center = place_barista(self.stall_rect)
         self.barista_hitbox = self.barista[0].get_bounding_rect(24).move(self.barista_position).inflate(20, 18)
