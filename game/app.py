@@ -7,6 +7,7 @@ import pygame
 from pygame._sdl2 import Window
 
 from .config import load_settings, load_theme
+from .cursor import install_cursor
 from .economy import CafeEconomy
 from .game_screen import GameScreen, panel_geometry
 from .menu import Action, Menu, Screen
@@ -72,6 +73,7 @@ class Application:
             self.windowed_size = default_size
             self.update_window_mode(default_size, False)
         pygame.display.set_caption(settings.title)
+        install_cursor()
         image = pygame.image.load(str(settings.background)).convert()
         self.menu = Menu(settings.title, image, fit_background, theme)
         game_background = image
