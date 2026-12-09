@@ -1,5 +1,7 @@
 """Draw the static café preview in panel-relative coordinates."""
 
+from random import Random
+
 import pygame
 
 from .config import PROJECT_ROOT
@@ -67,11 +69,49 @@ def place_barista(stall):
                     cat.set_at((x - crop.x, y - crop.y), pixel)
 
     scale = stall.width * 0.40 / 800
-    sprite = pygame.transform.smoothscale(cat, (round(crop.width * scale), round(crop.height * scale)))
+    size = (round(crop.width * scale), round(crop.height * scale))
+    frames = [pygame.transform.smoothscale(cat, size)]
+    eyes = [pygame.Rect(x - crop.x, 704 - crop.y, 190, 190) for x in (360, 693)]
+    clean = cat.copy()
+    for eye in eyes:
+        color = cat.get_at((eye.centerx, eye.top - 3))
+        pygame.draw.ellipse(clean, color, eye)
+    for openness in (0.65, 0.30, 0):
+        frame = clean.copy()
+        for eye in eyes:
+            if openness:
+                stripe = pygame.transform.smoothscale(cat.subsurface(eye), (eye.width, round(eye.height * openness)))
+                frame.blit(stripe, stripe.get_rect(center=eye.center))
+            else:
+                pygame.draw.lines(
+                    frame, "#fff9f1", False,
+                    [(eye.centerx + x, eye.centery + round(20 * (1 - (x / 65)**2)))
+                     for x in range(-65, 66, 5)], width=18,
+                )
+        frames.append(pygame.transform.smoothscale(frame, size))
     counter = stall.top + round(stall.height * 0.64)
     position = (stall.centerx - round((620 - crop.x) * scale),
                 counter - round((counter_y - crop.y) * scale))
-    return sprite, position
+    return frames, position
+
+
+class BaristaBlink:
+    def __init__(self):
+        self.random = Random()
+        self.frame = 0
+        self.next_blink = 0
+
+    def start(self, now):
+        self.frame = 0
+        self.next_blink = now + self.random.randint(3000, 6000)
+
+    def advance(self, now):
+        previous = self.frame
+        while now >= self.next_blink + 180:
+            self.next_blink += 180 + self.random.randint(3000, 6000)
+        elapsed = now - self.next_blink
+        self.frame = (1, 2, 3, 3, 2, 1)[elapsed // 30] if elapsed >= 0 else 0
+        return self.frame != previous
 
 
 class CafePreview:
@@ -95,6 +135,7 @@ class CafePreview:
         self.stall = load_scene_artwork("cafe-stall.png", round(self.scene_area.width * 0.52))
         self.stall_rect = self.stall.get_rect(midbottom=(self.scene_area.width // 2, self.floor_rect.top))
         self.barista, self.barista_position = place_barista(self.stall_rect)
+        self.blink = BaristaBlink()
         self.scene = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         self.scene_mask = pygame.Surface(self.scene_area.size, pygame.SRCALPHA)
         pygame.draw.rect(self.scene_mask, "white", self.scene_mask.get_rect(), border_radius=18)
@@ -109,7 +150,7 @@ class CafePreview:
     def draw_scene(self):
         self.scene.blit(self.backdrop, (0, 0))
         self.scene.blit(self.stall, self.stall_rect)
-        self.scene.blit(self.barista, self.barista_position)
+        self.scene.blit(self.barista[self.blink.frame], self.barista_position)
         self.leaves.draw(self.scene)
         self.scene.blit(self.canopy, (0, 0))
         self.scene.blit(self.floor, self.floor_rect)
