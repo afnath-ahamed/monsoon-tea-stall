@@ -22,7 +22,8 @@ class Upgrade:
 
 COUNTER_REPAIR = Upgrade("Counter Repair", 150, 20)
 PAPER_LANTERN = Upgrade("Paper Lantern", 1200, tip_bonus=0.02)
-AVAILABLE_UPGRADES = {0: COUNTER_REPAIR, 2: PAPER_LANTERN}
+MAPLEWOOD_SIGN = Upgrade("Maplewood Sign", 500, profit_bonus=50)
+AVAILABLE_UPGRADES = {0: COUNTER_REPAIR, 1: MAPLEWOOD_SIGN, 2: PAPER_LANTERN}
 
 
 class CafeEconomy:
