@@ -13,9 +13,10 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-The title screen has **Start Game**, **Settings**, and **Quit**. Use the mouse or
-use the arrow keys and Enter. Escape returns to the title from Settings or the
-game screen. Start Game begins a new café session with ¥80. Sales earn ¥10 every
+The title screen has **New Game**, **Settings**, and **Quit**, with **Continue**
+when a café save exists. Use the mouse or the arrow keys and Enter. Escape
+returns to the title from Settings or the café. New Game starts with ¥80 and
+asks before replacing an existing save. Sales earn ¥10 every
 two seconds. Click **Counter Repair** once you have ¥150 to replace the counter
 and add ¥20 to each future sale. **Maplewood Sign** costs ¥500, adds ¥50 to each
 future sale, and puts up a hanging banner and a sign beside the stall.
@@ -24,6 +25,12 @@ the coin to collect a ¥20 tip. **Paper Lantern** costs ¥1,200 and increases
 the tip chance from 25% to 27%. Buy up to four **Garden Stools** one at a time
 for ¥750 each. Each seat adds ¥25 per sale. **Moka Pot** costs ¥7,000, adds a
 coffee maker to the counter, and earns an extra ¥200 per sale.
+
+The game saves sales, purchases, and collected tips automatically. It also
+saves when you return to the title or close the game. Continue restores your
+balance, upgrades, individual seats, and any uncollected tip. Sales pause
+while you're away. The save is stored in `cafe-save.json` beside your player
+preferences.
 
 ## Settings
 

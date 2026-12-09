@@ -36,8 +36,8 @@ class GameScreen:
         self.content_area = pygame.Rect(0, 0, 0, 0)
         self.economy = CafeEconomy()
 
-    def start(self, now):
-        self.economy = CafeEconomy(now)
+    def start(self, now, economy=None):
+        self.economy = CafeEconomy(now) if economy is None else economy
         self.preview.leaves.start(now)
         self.preview.blink.start(now)
         self.preview.reaction_started = None
@@ -52,8 +52,7 @@ class GameScreen:
                      (position[1] - self.content_area.y) * height / self.content_area.height)
             for index, upgrade in AVAILABLE_UPGRADES.items():
                 if self.preview.upgrade_row(index).collidepoint(point):
-                    self.economy.buy(upgrade, now)
-                    return
+                    return self.economy.buy(upgrade, now)
         if self.scene_base is None or not self.scene_area.collidepoint(position):
             return
         point = (
@@ -63,8 +62,7 @@ class GameScreen:
         if self.economy.tip_started is not None:
             coin = self.preview.tip_rect(now - self.economy.tip_started)
             if coin.inflate(10, 10).collidepoint(point):
-                self.economy.collect_tip(now)
-                return
+                return self.economy.collect_tip(now)
         started = self.preview.reaction_started
         if self.preview.barista_hitbox.collidepoint(point) and (started is None or now - started >= 350):
             self.preview.reaction_started = now

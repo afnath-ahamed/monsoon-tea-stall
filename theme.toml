@@ -17,7 +17,7 @@ button_size = 32
 
 [layout]
 panel_width = 460
-title_height = 390
+title_height = 430
 settings_height = 324
 horizontal_margin = 30
 vertical_margin = 35

@@ -73,18 +73,23 @@ def load_preferences(path, defaults):
 
 
 def save_preferences(path, preferences):
+    values = asdict(preferences)
+    values["bindings"] = preferences.bindings.to_saved()
+    values["bindings_version"] = BINDINGS_VERSION
+    try:
+        write_json(path, values)
+    except OSError:
+        logging.getLogger(__name__).warning("Could not save player preferences", exc_info=True)
+
+
+def write_json(path, values):
     temporary_path = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as file:
             temporary_path = Path(file.name)
-            values = asdict(preferences)
-            values["bindings"] = preferences.bindings.to_saved()
-            values["bindings_version"] = BINDINGS_VERSION
             json.dump(values, file, indent=2)
         temporary_path.replace(path)
-    except OSError:
-        logging.getLogger(__name__).warning("Could not save player preferences", exc_info=True)
     finally:
         if temporary_path is not None:
             with suppress(OSError):
