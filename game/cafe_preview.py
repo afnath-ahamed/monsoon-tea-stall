@@ -201,7 +201,7 @@ class CafePreview:
             self.garden_stool.get_rect(
                 midbottom=(self.stall_rect.left + round(self.stall_rect.width * position), self.floor_rect.top),
             )
-            for position in (-0.31, 0.15, 0.49, 0.83)
+            for position in (-0.22, 0.15, 0.49, 0.83)
         )
 
     @staticmethod
