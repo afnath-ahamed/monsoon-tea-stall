@@ -21,7 +21,8 @@ and add ¥20 to each future sale. **Maplewood Sign** costs ¥500, adds ¥50 to e
 future sale, and puts up a hanging banner and a sign beside the stall.
 Occasionally a sale drops a gold coin. Click
 the coin to collect a ¥20 tip. **Paper Lantern** costs ¥1,200 and increases
-the tip chance from 25% to 27%. The other upgrade rows are previews.
+the tip chance from 25% to 27%. **Garden Stool** costs ¥3,000, adds four seats
+around the counter, and earns an extra ¥100 per sale. Ceramic Dripper is a preview.
 
 ## Settings
 
