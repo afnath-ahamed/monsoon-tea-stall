@@ -3,6 +3,7 @@
 import pygame
 
 from .cafe_preview import CafePreview
+from .economy import COUNTER_REPAIR, EARNING_POP_TIME, CafeEconomy
 
 
 # Panel dimensions and offsets measured in the reference layout.
@@ -32,16 +33,26 @@ class GameScreen:
         self.frame = None
         self.scene_area = pygame.Rect(0, 0, 0, 0)
         self.scene_base = None
+        self.content_area = pygame.Rect(0, 0, 0, 0)
+        self.economy = CafeEconomy()
 
     def start(self, now):
+        self.economy = CafeEconomy(now)
         self.preview.leaves.start(now)
         self.preview.blink.start(now)
         self.preview.reaction_started = None
         self.preview.reaction_age = 300
 
     def click(self, position, size, text_scale, now):
-        if self.frame_key != (size, text_scale):
+        if self.frame_key != self.cache_key(size, text_scale):
             self.build_frame(size, text_scale)
+        if self.content_area.collidepoint(position):
+            width, height = self.preview.size
+            point = ((position[0] - self.content_area.x) * width / self.content_area.width,
+                     (position[1] - self.content_area.y) * height / self.content_area.height)
+            if self.preview.upgrade_row(0).collidepoint(point):
+                self.economy.buy(COUNTER_REPAIR, now)
+                return
         if self.scene_base is None or not self.scene_area.collidepoint(position):
             return
         point = (
@@ -54,20 +65,26 @@ class GameScreen:
             self.preview.reaction_age = 0
 
     def advance(self, now):
+        previous_sale = self.economy.last_sale
+        sale_changed = self.economy.advance(now)
         leaves = self.preview.leaves
+        sale_animating = previous_sale is not None and leaves.now - previous_sale[0] < EARNING_POP_TIME
         was_visible = bool(leaves.leaves)
         leaves.update(now)
         blink_changed = self.preview.blink.advance(now)
         reacting = self.preview.reaction_age < 300
         if self.preview.reaction_started is not None:
             self.preview.reaction_age = now - self.preview.reaction_started
-        return was_visible or bool(leaves.leaves) or blink_changed or reacting
+        return was_visible or bool(leaves.leaves) or blink_changed or reacting or sale_changed or sale_animating
+
+    def cache_key(self, size, text_scale):
+        return size, text_scale, self.economy.balance, frozenset(self.economy.purchased)
 
     def draw(self, size, text_scale):
-        if self.frame_key != (size, text_scale):
+        if self.frame_key != self.cache_key(size, text_scale):
             self.build_frame(size, text_scale)
         if self.scene_base is not None:
-            scene = pygame.transform.smoothscale(self.preview.draw_scene(), self.scene_area.size)
+            scene = pygame.transform.smoothscale(self.preview.draw_scene(self.economy), self.scene_area.size)
             self.frame.blit(self.scene_base, self.scene_area)
             self.frame.blit(scene, self.scene_area)
         return self.frame
@@ -78,6 +95,7 @@ class GameScreen:
         panel, scale = panel_geometry(size)
         border = max(1, round(PANEL_BORDER * scale))
         inner = panel.inflate(-2 * border, -2 * border)
+        self.content_area = inner
         if inner.width > 0 and inner.height > 0:
             radius = round(22 * scale)
             shadow = round(15 * scale)
@@ -85,7 +103,7 @@ class GameScreen:
             pygame.draw.rect(frame, PANEL_EDGE, panel, border_radius=radius)
 
             paper = self.fit_background(self.leaf_pattern, inner.size).convert_alpha()
-            contents = pygame.transform.smoothscale(self.preview.draw(text_scale), inner.size)
+            contents = pygame.transform.smoothscale(self.preview.draw(text_scale, self.economy), inner.size)
             paper.blit(contents, (0, 0))
             mask = pygame.Surface(inner.size, pygame.SRCALPHA)
             pygame.draw.rect(mask, "white", mask.get_rect(), border_radius=max(0, radius - border))
@@ -103,4 +121,4 @@ class GameScreen:
                 self.scene_base = frame.subsurface(self.scene_area).copy()
 
         self.frame = frame
-        self.frame_key = (size, text_scale)
+        self.frame_key = self.cache_key(size, text_scale)

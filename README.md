@@ -15,9 +15,9 @@ python main.py
 
 The title screen has **Start Game**, **Settings**, and **Quit**. Use the mouse or
 use the arrow keys and Enter. Escape returns to the title from Settings or the
-game screen. Start Game displays a framed café preview with falling leaves,
-sample upgrades, and a sample yen balance. The panel keeps its proportions as
-the window changes size.
+game screen. Start Game begins a new café session with ¥80. Sales earn ¥10 every
+two seconds. Click **Counter Repair** once you have ¥150 to replace the counter
+and add ¥20 to each future sale. The other upgrade rows are previews.
 
 ## Settings
 
