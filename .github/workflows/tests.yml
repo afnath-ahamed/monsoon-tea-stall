@@ -39,4 +39,6 @@ jobs:
         run: python -c "import pygame; pygame.display.init(); surface = pygame.display.set_mode((32, 32)); assert surface.get_size() == (32, 32); pygame.display.quit()"
 
       - name: Test menu navigation and display preferences
+        env:
+          SDL_AUDIODRIVER: dummy
         run: python -m unittest discover -s tests -v
