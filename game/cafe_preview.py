@@ -5,6 +5,7 @@ from random import Random
 import pygame
 
 from .config import PROJECT_ROOT
+from .economy import COUNTER_REPAIR, EARNING_POP_TIME
 from .falling_leaves import FallingLeaves
 
 
@@ -13,7 +14,7 @@ TITLE_COLOR = "#2e1524"
 
 
 UPGRADES = (
-    ("Counter Repair", "Profit +¥20", 150),
+    (COUNTER_REPAIR.name, f"Profit +¥{COUNTER_REPAIR.profit_bonus}", COUNTER_REPAIR.cost),
     ("Maplewood Sign", "Profit +¥50", 500),
     ("Paper Lantern", "Tip chance +2%", 1200),
     ("Garden Stool", "Profit +¥100", 3000),
@@ -150,6 +151,10 @@ class CafePreview:
         self.floor_rect = self.floor.get_rect(bottomleft=(0, self.scene_area.height))
         self.stall = load_scene_artwork("cafe-stall.png", round(self.scene_area.width * 0.52))
         self.stall_rect = self.stall.get_rect(midbottom=(self.scene_area.width // 2, self.floor_rect.top))
+        self.repaired_counter = load_scene_artwork("cafe-repaired-counter.png", round(self.stall_rect.width * 0.94))
+        self.counter_rect = self.repaired_counter.get_rect(
+            midtop=(self.stall_rect.centerx, self.stall_rect.top + round(self.stall_rect.height * 0.635)),
+        )
         self.barista, self.barista_position, self.reaction, self.reaction_center = place_barista(self.stall_rect)
         self.barista_hitbox = self.barista[0].get_bounding_rect(24).move(self.barista_position).inflate(20, 18)
         self.reaction_started = None
@@ -164,11 +169,18 @@ class CafePreview:
         )
         self.fonts = {}
         self.layer = None
-        self.text_scale = None
+        self.layer_key = None
+        self.earnings_font = pygame.font.Font(str(TITLE_FONT), 30)
 
-    def draw_scene(self):
+    @staticmethod
+    def upgrade_row(index):
+        return pygame.Rect(68, 252 + 62 * index, 375, 54)
+
+    def draw_scene(self, economy):
         self.scene.blit(self.backdrop, (0, 0))
         self.scene.blit(self.stall, self.stall_rect)
+        if COUNTER_REPAIR in economy.purchased:
+            self.scene.blit(self.repaired_counter, self.counter_rect)
         self.scene.blit(self.barista[self.blink.frame], self.barista_position)
         if self.reaction_age < 300:
             pop = min(1, self.reaction_age / 70)
@@ -180,11 +192,25 @@ class CafePreview:
         self.leaves.draw(self.scene)
         self.scene.blit(self.canopy, (0, 0))
         self.scene.blit(self.floor, self.floor_rect)
+        if economy.last_sale is not None:
+            started, amount = economy.last_sale
+            age = self.leaves.now - started
+            if 0 <= age < EARNING_POP_TIME:
+                label = f"+¥{amount:,}"
+                ink = self.earnings_font.render(label, True, "#fff0c2").convert_alpha()
+                shadow = self.earnings_font.render(label, True, "#301621").convert_alpha()
+                opacity = round(255 * min(1, (EARNING_POP_TIME - age) / 400))
+                pos = (self.stall_rect.right + 41, self.stall_rect.top + 45 - round(age * 0.045))
+                for label_surface, center in ((shadow, (pos[0] + 2, pos[1] + 2)), (ink, pos)):
+                    label_surface.set_alpha(opacity)
+                    self.scene.blit(label_surface, label_surface.get_rect(center=center))
         self.scene.blit(self.scene_mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         return self.scene
 
-    def draw(self, text_scale):
-        if self.layer is not None and self.text_scale == text_scale:
+    def draw(self, text_scale, economy):
+        purchased = COUNTER_REPAIR in economy.purchased
+        layer_key = text_scale, economy.balance, purchased
+        if self.layer_key == layer_key:
             return self.layer
 
         layer = pygame.Surface(self.size, pygame.SRCALPHA)
@@ -227,22 +253,24 @@ class CafePreview:
         text("Upgrades", 40, pygame.Rect(68, 186, 345, 43))
         draw_dash_line(layer, dash, (68, 234), (443, 234))
         for index, (name, description, price) in enumerate(UPGRADES):
-            row = pygame.Rect(68, 252 + 62 * index, 375, 54)
+            row = self.upgrade_row(index)
             details = pygame.Rect(row.left + 3, row.top + 3, 254, row.height - 6)
             price_area = pygame.Rect(details.right + 2, row.top, row.right - details.right - 2, row.height)
-            pygame.draw.rect(layer, "#59464d", row, border_radius=10)
+            color = "#654635" if index == 0 and economy.can_buy(COUNTER_REPAIR) else "#59464d"
+            pygame.draw.rect(layer, color, row, border_radius=10)
             pygame.draw.rect(layer, colors.panel, details, border_radius=8)
             text(name, 28, pygame.Rect(details.left + 14, row.top + 4, 226, 26))
             text(description, 20, pygame.Rect(details.left + 14, row.top + 29, 226, 19), color="#69574e")
-            text(f"¥{price:,}", 28, price_area.inflate(-14, -10), "#fff5e9", anchor="center")
+            label = "Purchased" if index == 0 and purchased else f"¥{price:,}"
+            text(label, 28, price_area.inflate(-14, -10), "#fff5e9", anchor="center")
 
         balance = pygame.Rect(35, 623, 441, 61)
         pygame.draw.rect(layer, "#4b303b", balance, border_radius=12)
         text("Balance", 25, pygame.Rect(55, 630, 191, 47), "#fff1d9")
-        text("¥80", 42, pygame.Rect(262, 628, 194, 50), "#fff1d9", anchor="midright")
+        text(f"¥{economy.balance:,}", 42, pygame.Rect(262, 628, 194, 50), "#fff1d9", anchor="midright")
 
         pygame.draw.rect(layer, colors.panel_border, self.scene_rect.inflate(12, 12), border_radius=27)
         pygame.draw.rect(layer, "#4b303b", self.scene_rect, border_radius=23)
         self.layer = layer
-        self.text_scale = text_scale
+        self.layer_key = layer_key
         return layer
