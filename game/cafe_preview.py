@@ -11,6 +11,7 @@ from .economy import (
     EARNING_POP_TIME,
     GARDEN_STOOL,
     MAPLEWOOD_SIGN,
+    MOKA_POT,
     PAPER_LANTERN,
     TIP_BOUNCE,
     TIP_FLIGHT,
@@ -27,7 +28,7 @@ UPGRADES = (
     (MAPLEWOOD_SIGN.name, f"Profit +¥{MAPLEWOOD_SIGN.profit_bonus}", MAPLEWOOD_SIGN.cost),
     (PAPER_LANTERN.name, f"Tip chance +{PAPER_LANTERN.tip_bonus:.0%}", PAPER_LANTERN.cost),
     (GARDEN_STOOL.name, f"Profit +¥{GARDEN_STOOL.profit_bonus}", GARDEN_STOOL.cost),
-    ("Ceramic Dripper", "Profit +¥200", 7000),
+    (MOKA_POT.name, f"Profit +¥{MOKA_POT.profit_bonus}", MOKA_POT.cost),
 )
 
 
@@ -164,6 +165,10 @@ class CafePreview:
         self.counter_rect = self.repaired_counter.get_rect(
             midtop=(self.stall_rect.centerx, self.stall_rect.top + round(self.stall_rect.height * 0.635)),
         )
+        self.moka_pot = load_scene_artwork("cafe-moka-pot.png", 38)
+        self.moka_pot_rect = self.moka_pot.get_rect(
+            midbottom=(self.stall_rect.left + round(self.stall_rect.width * 0.83), self.counter_rect.top + 2),
+        )
         self.barista, self.barista_position, self.reaction, self.reaction_center = place_barista(self.stall_rect)
         self.barista_hitbox = self.barista[0].get_bounding_rect(24).move(self.barista_position).inflate(20, 18)
         self.reaction_started = None
@@ -256,6 +261,8 @@ class CafePreview:
             effect.set_alpha(round(255 * min(1, (300 - self.reaction_age) / 170)))
             x, y = self.reaction_center
             self.scene.blit(effect, effect.get_rect(center=(x + round(3 * pop), y - round(2 * pop))))
+        if MOKA_POT in economy.purchased:
+            self.scene.blit(self.moka_pot, self.moka_pot_rect)
         self.leaves.draw(self.scene)
         self.scene.blit(self.canopy, (0, 0))
         self.scene.blit(self.floor, self.floor_rect)
