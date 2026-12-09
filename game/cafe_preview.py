@@ -29,8 +29,8 @@ UPGRADES = (
     (MAPLEWOOD_SIGN.name, f"Profit +¥{MAPLEWOOD_SIGN.profit_bonus}", MAPLEWOOD_SIGN.cost),
     (PAPER_LANTERN.name, f"Tip chance +{PAPER_LANTERN.tip_bonus:.0%}", PAPER_LANTERN.cost),
     (GARDEN_STOOL.name, f"Profit +¥{GARDEN_STOOL.profit_bonus}", GARDEN_STOOL.cost),
-    (MOKA_POT.name, f"Profit +¥{MOKA_POT.profit_bonus}", MOKA_POT.cost),
-    (CERAMIC_CUP.name, f"Profit +¥{CERAMIC_CUP.profit_bonus}", CERAMIC_CUP.cost),
+    (MOKA_POT.name, f"Profit +¥{MOKA_POT.profit_bonus} · Tip +¥{MOKA_POT.tip_value_bonus}", MOKA_POT.cost),
+    (CERAMIC_CUP.name, f"Profit +¥{CERAMIC_CUP.profit_bonus} · Tip +¥{CERAMIC_CUP.tip_value_bonus}", CERAMIC_CUP.cost),
 )
 
 

@@ -20,14 +20,18 @@ class Upgrade:
     tip_bonus: float = 0
     quantity_limit: int = 1
     prerequisite: "Upgrade | None" = None
+    tip_value_bonus: int = 0
 
 
 COUNTER_REPAIR = Upgrade("Counter Repair", 150, 20)
 PAPER_LANTERN = Upgrade("Paper Lantern", 1200, tip_bonus=0.02)
 MAPLEWOOD_SIGN = Upgrade("Maplewood Sign", 500, profit_bonus=50)
 GARDEN_STOOL = Upgrade("Garden Stool", 750, profit_bonus=25, quantity_limit=4)
-MOKA_POT = Upgrade("Moka Pot", 7000, profit_bonus=200)
-CERAMIC_CUP = Upgrade("Ceramic Cup", 300, profit_bonus=30, quantity_limit=5, prerequisite=COUNTER_REPAIR)
+MOKA_POT = Upgrade("Moka Pot", 7000, profit_bonus=200, tip_value_bonus=20)
+CERAMIC_CUP = Upgrade(
+    "Ceramic Cup", 300, profit_bonus=30, quantity_limit=5,
+    prerequisite=COUNTER_REPAIR, tip_value_bonus=5,
+)
 AVAILABLE_UPGRADES = {
     0: COUNTER_REPAIR,
     1: MAPLEWOOD_SIGN,
@@ -43,11 +47,13 @@ class CafeEconomy:
         self.balance = 80
         self.earned_per_sale = 10
         self.tip_chance = TIP_CHANCE
+        self.tip_value = TIP_VALUE
         self.purchased = {}
         self.next_sale = now + SALE_INTERVAL
         self.last_sale = None
         self.random = Random() if random is None else random
         self.tip_started = None
+        self.pending_tip_value = None
         self.last_tip = None
 
     def advance(self, now):
@@ -59,14 +65,16 @@ class CafeEconomy:
         self.last_sale = (self.next_sale - SALE_INTERVAL, self.earned_per_sale)
         if self.tip_started is None and self.random.random() < self.tip_chance:
             self.tip_started = self.last_sale[0]
+            self.pending_tip_value = self.tip_value
         return True
 
     def collect_tip(self, now):
         if self.tip_started is None or now < self.tip_started:
             return False
         self.tip_started = None
-        self.balance += TIP_VALUE
-        self.last_tip = (now, TIP_VALUE)
+        self.balance += self.pending_tip_value
+        self.last_tip = (now, self.pending_tip_value)
+        self.pending_tip_value = None
         return True
 
     def can_buy(self, upgrade):
@@ -84,4 +92,5 @@ class CafeEconomy:
         self.purchased[upgrade] = self.purchased.get(upgrade, 0) + 1
         self.earned_per_sale += upgrade.profit_bonus
         self.tip_chance += upgrade.tip_bonus
+        self.tip_value += upgrade.tip_value_bonus
         return True

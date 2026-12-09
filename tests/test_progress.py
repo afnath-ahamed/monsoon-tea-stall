@@ -1,4 +1,5 @@
 from contextlib import ExitStack
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -45,6 +46,7 @@ class CafeProgressTests(unittest.TestCase):
         for _ in range(3):
             self.assertTrue(economy.buy(CERAMIC_CUP, 100))
         economy.tip_started = 800
+        economy.pending_tip_value = 40
         self.assertFalse(first.handle(pygame.event.Event(pygame.QUIT), (1280, 720), 1100))
         original = first.progress_path.read_bytes()
 
@@ -61,6 +63,8 @@ class CafeProgressTests(unittest.TestCase):
         self.assertEqual(restored.earned_per_sale, 420)
         self.assertEqual(restored.purchased[CERAMIC_CUP], 3)
         self.assertAlmostEqual(restored.tip_chance, 0.27)
+        self.assertEqual(restored.tip_value, 55)
+        self.assertEqual(restored.pending_tip_value, 40)
         self.assertEqual(restored.next_sale, 17_000)
         self.assertIsNotNone(restored.tip_started)
         second.draw_frame((1280, 720))
@@ -74,7 +78,7 @@ class CafeProgressTests(unittest.TestCase):
         second.handle(click, (1280, 720), 16_002)
         saved = load_progress(second.progress_path)
         self.assertFalse(saved.pending_tip)
-        self.assertEqual(saved.balance, economy.balance + 20)
+        self.assertEqual(saved.balance, economy.balance + 40)
 
         escape = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)
         second.handle(escape, (1280, 720), 16_100)
@@ -83,7 +87,20 @@ class CafeProgressTests(unittest.TestCase):
         self.click_menu(second, Action.REPLACE_SAVE, 16_100)
         self.assertEqual(second.menu.screen, Screen.GAME)
         fresh = load_progress(second.progress_path)
-        self.assertEqual((fresh.balance, fresh.purchases, fresh.pending_tip), (80, {}, False))
+        self.assertEqual((fresh.balance, fresh.purchases, fresh.pending_tip), (80, {}, None))
+
+    def test_old_save_keeps_its_twenty_yen_coin_and_unlocks_current_bonus(self):
+        path = self.prefs.with_name("cafe-save.json")
+        path.write_text(json.dumps({
+            "version": 1, "balance": 300, "purchases": {"moka_pot": 1},
+            "until_sale": 1000, "pending_tip": True,
+        }), encoding="utf-8")
+        app = self.launch()
+        self.click_menu(app, Action.CONTINUE, 1000)
+        economy = app.game_screen.economy
+        self.assertEqual(economy.tip_value, 40)
+        self.assertTrue(economy.collect_tip(1000))
+        self.assertEqual(economy.balance, 320)
 
     def test_corrupt_save_requires_confirmation_and_failed_replace_preserves_it(self):
         path = self.prefs.with_name("cafe-save.json")

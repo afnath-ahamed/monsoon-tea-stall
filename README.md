@@ -23,13 +23,13 @@ counter with a wooden side shelf and add ¥20 to each future sale.
 **Maplewood Sign** costs ¥500, adds ¥50 to each
 future sale, and puts up a hanging banner and a sign beside the stall.
 Occasionally a sale drops a gold coin. Click
-the coin to collect a ¥20 tip. **Paper Lantern** costs ¥1,200 and increases
+the coin to collect a tip, worth ¥20 before upgrades. **Paper Lantern** costs ¥1,200 and increases
 the tip chance from 25% to 27%. Buy up to four **Garden Stools** one at a time
 for ¥750 each. Each seat adds ¥25 per sale. **Moka Pot** costs ¥7,000, adds a
-coffee maker to the counter, and earns an extra ¥200 per sale.
+coffee maker to the counter, earns an extra ¥200 per sale, and adds ¥20 to new tips.
 After Counter Repair, buy up to five **Ceramic Cups** for ¥300 each. The first
 goes on the left shelf, and the next four go across the counter. Each cup adds
-¥30 per sale.
+¥30 per sale and ¥5 to new tips. Coins already on the ground keep their value.
 
 The game saves sales, purchases, and collected tips automatically. It also
 saves when you return to the title or close the game. Continue restores your
