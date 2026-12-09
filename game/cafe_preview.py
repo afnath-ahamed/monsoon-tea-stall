@@ -5,7 +5,15 @@ from random import Random
 import pygame
 
 from .config import PROJECT_ROOT
-from .economy import AVAILABLE_UPGRADES, COUNTER_REPAIR, EARNING_POP_TIME, PAPER_LANTERN, TIP_BOUNCE, TIP_FLIGHT
+from .economy import (
+    AVAILABLE_UPGRADES,
+    COUNTER_REPAIR,
+    EARNING_POP_TIME,
+    MAPLEWOOD_SIGN,
+    PAPER_LANTERN,
+    TIP_BOUNCE,
+    TIP_FLIGHT,
+)
 from .falling_leaves import FallingLeaves
 
 
@@ -15,7 +23,7 @@ TITLE_COLOR = "#2e1524"
 
 UPGRADES = (
     (COUNTER_REPAIR.name, f"Profit +¥{COUNTER_REPAIR.profit_bonus}", COUNTER_REPAIR.cost),
-    ("Maplewood Sign", "Profit +¥50", 500),
+    (MAPLEWOOD_SIGN.name, f"Profit +¥{MAPLEWOOD_SIGN.profit_bonus}", MAPLEWOOD_SIGN.cost),
     (PAPER_LANTERN.name, f"Tip chance +{PAPER_LANTERN.tip_bonus:.0%}", PAPER_LANTERN.cost),
     ("Garden Stool", "Profit +¥100", 3000),
     ("Ceramic Dripper", "Profit +¥200", 7000),
@@ -174,6 +182,18 @@ class CafePreview:
         self.tip_coin = load_scene_artwork("cafe-tip-coin.png", 38)
         self.lantern = load_scene_artwork("cafe-paper-lantern.png", 35)
         self.lantern_rect = self.lantern.get_rect(midtop=(self.stall_rect.left + 5, self.stall_rect.top + 78))
+        self.maplewood_banner = load_scene_artwork("cafe-maplewood-banner.png", 126)
+        self.maplewood_banner_rect = self.maplewood_banner.get_rect(
+            midtop=(self.stall_rect.centerx, self.stall_rect.top + 64),
+        )
+        sign = load_scene_artwork("cafe-maplewood-sign.png", 54)
+        self.maplewood_sign = pygame.transform.rotozoom(sign, -5, 1)
+        self.maplewood_sign_rect = self.maplewood_sign.get_rect(
+            midbottom=(self.stall_rect.right + 38, self.floor_rect.top),
+        )
+        self.maplewood_sign_rect.bottom += (
+            self.maplewood_sign.get_height() - self.maplewood_sign.get_bounding_rect(24).bottom
+        )
 
     @staticmethod
     def upgrade_row(index):
@@ -210,6 +230,9 @@ class CafePreview:
     def draw_scene(self, economy):
         self.scene.blit(self.backdrop, (0, 0))
         self.scene.blit(self.stall, self.stall_rect)
+        if MAPLEWOOD_SIGN in economy.purchased:
+            self.scene.blit(self.maplewood_banner, self.maplewood_banner_rect)
+            self.scene.blit(self.maplewood_sign, self.maplewood_sign_rect)
         if COUNTER_REPAIR in economy.purchased:
             self.scene.blit(self.repaired_counter, self.counter_rect)
         if PAPER_LANTERN in economy.purchased:

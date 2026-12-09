@@ -1,10 +1,23 @@
 import unittest
 from random import Random
 
-from game.economy import COUNTER_REPAIR, PAPER_LANTERN, CafeEconomy
+from game.economy import COUNTER_REPAIR, MAPLEWOOD_SIGN, PAPER_LANTERN, CafeEconomy
 
 
 class CafeEconomyTests(unittest.TestCase):
+    def test_maplewood_sign_costs_yen_once_and_stacks_with_repair(self):
+        economy = CafeEconomy()
+        economy.balance = 649
+        self.assertTrue(economy.buy(COUNTER_REPAIR, 0))
+        self.assertFalse(economy.buy(MAPLEWOOD_SIGN, 1999))
+        self.assertTrue(economy.buy(MAPLEWOOD_SIGN, 2000))
+        self.assertEqual(economy.last_sale, (2000, 30))
+        self.assertEqual(economy.balance, 29)
+        self.assertFalse(economy.buy(MAPLEWOOD_SIGN, 2000))
+        economy.advance(4000)
+        self.assertEqual(economy.last_sale, (4000, 80))
+        self.assertEqual(economy.balance, 109)
+
     def test_lantern_increases_tip_chance_once_without_changing_tip_value(self):
         class BoundaryRoll:
             def random(self):
