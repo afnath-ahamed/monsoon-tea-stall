@@ -1,10 +1,28 @@
 import unittest
 from random import Random
 
-from game.economy import COUNTER_REPAIR, CafeEconomy
+from game.economy import COUNTER_REPAIR, PAPER_LANTERN, CafeEconomy
 
 
 class CafeEconomyTests(unittest.TestCase):
+    def test_lantern_increases_tip_chance_once_without_changing_tip_value(self):
+        class BoundaryRoll:
+            def random(self):
+                return 0.26
+
+        economy = CafeEconomy(random=BoundaryRoll())
+        economy.advance(2000)
+        self.assertIsNone(economy.tip_started)
+        self.assertFalse(economy.buy(PAPER_LANTERN, 2000))
+        economy.balance = 1200
+        self.assertTrue(economy.buy(PAPER_LANTERN, 2000))
+        self.assertEqual(economy.balance, 0)
+        self.assertAlmostEqual(economy.tip_chance, 0.27)
+        self.assertFalse(economy.buy(PAPER_LANTERN, 2000))
+        economy.advance(4000)
+        self.assertTrue(economy.collect_tip(4000))
+        self.assertEqual(economy.balance, 30)
+
     def test_repair_costs_yen_once_and_only_affects_later_sales(self):
         economy = CafeEconomy(100)
         self.assertFalse(economy.buy(COUNTER_REPAIR, 14_099))

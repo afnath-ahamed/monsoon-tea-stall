@@ -5,7 +5,7 @@ from random import Random
 import pygame
 
 from .config import PROJECT_ROOT
-from .economy import COUNTER_REPAIR, EARNING_POP_TIME, TIP_BOUNCE, TIP_FLIGHT
+from .economy import AVAILABLE_UPGRADES, COUNTER_REPAIR, EARNING_POP_TIME, PAPER_LANTERN, TIP_BOUNCE, TIP_FLIGHT
 from .falling_leaves import FallingLeaves
 
 
@@ -16,7 +16,7 @@ TITLE_COLOR = "#2e1524"
 UPGRADES = (
     (COUNTER_REPAIR.name, f"Profit +¥{COUNTER_REPAIR.profit_bonus}", COUNTER_REPAIR.cost),
     ("Maplewood Sign", "Profit +¥50", 500),
-    ("Paper Lantern", "Tip chance +2%", 1200),
+    (PAPER_LANTERN.name, f"Tip chance +{PAPER_LANTERN.tip_bonus:.0%}", PAPER_LANTERN.cost),
     ("Garden Stool", "Profit +¥100", 3000),
     ("Ceramic Dripper", "Profit +¥200", 7000),
 )
@@ -172,6 +172,8 @@ class CafePreview:
         self.layer_key = None
         self.earnings_font = pygame.font.Font(str(TITLE_FONT), 30)
         self.tip_coin = load_scene_artwork("cafe-tip-coin.png", 38)
+        self.lantern = load_scene_artwork("cafe-paper-lantern.png", 35)
+        self.lantern_rect = self.lantern.get_rect(midtop=(self.stall_rect.left + 5, self.stall_rect.top + 78))
 
     @staticmethod
     def upgrade_row(index):
@@ -210,6 +212,10 @@ class CafePreview:
         self.scene.blit(self.stall, self.stall_rect)
         if COUNTER_REPAIR in economy.purchased:
             self.scene.blit(self.repaired_counter, self.counter_rect)
+        if PAPER_LANTERN in economy.purchased:
+            hook = self.lantern_rect.midtop
+            pygame.draw.line(self.scene, "#301621", hook, (self.stall_rect.left + 22, hook[1]), 4)
+            self.scene.blit(self.lantern, self.lantern_rect)
         self.scene.blit(self.barista[self.blink.frame], self.barista_position)
         if self.reaction_age < 300:
             pop = min(1, self.reaction_age / 70)
@@ -229,8 +235,7 @@ class CafePreview:
         return self.scene
 
     def draw(self, text_scale, economy):
-        purchased = COUNTER_REPAIR in economy.purchased
-        layer_key = text_scale, economy.balance, purchased
+        layer_key = text_scale, economy.balance, frozenset(economy.purchased)
         if self.layer_key == layer_key:
             return self.layer
 
@@ -277,12 +282,13 @@ class CafePreview:
             row = self.upgrade_row(index)
             details = pygame.Rect(row.left + 3, row.top + 3, 254, row.height - 6)
             price_area = pygame.Rect(details.right + 2, row.top, row.right - details.right - 2, row.height)
-            color = "#654635" if index == 0 and economy.can_buy(COUNTER_REPAIR) else "#59464d"
+            upgrade = AVAILABLE_UPGRADES.get(index)
+            color = "#654635" if upgrade is not None and economy.can_buy(upgrade) else "#59464d"
             pygame.draw.rect(layer, color, row, border_radius=10)
             pygame.draw.rect(layer, colors.panel, details, border_radius=8)
             text(name, 28, pygame.Rect(details.left + 14, row.top + 4, 226, 26))
             text(description, 20, pygame.Rect(details.left + 14, row.top + 29, 226, 19), color="#69574e")
-            label = "Purchased" if index == 0 and purchased else f"¥{price:,}"
+            label = "Purchased" if upgrade in economy.purchased else f"¥{price:,}"
             text(label, 28, price_area.inflate(-14, -10), "#fff5e9", anchor="center")
 
         balance = pygame.Rect(35, 623, 441, 61)
