@@ -1,10 +1,25 @@
 import unittest
 from random import Random
 
-from game.economy import COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SIGN, PAPER_LANTERN, CafeEconomy
+from game.economy import COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SIGN, MOKA_POT, PAPER_LANTERN, CafeEconomy
 
 
 class CafeEconomyTests(unittest.TestCase):
+    def test_moka_pot_costs_yen_once_and_applies_to_future_sales(self):
+        economy = CafeEconomy()
+        economy.balance = 10_640
+        for upgrade in (COUNTER_REPAIR, MAPLEWOOD_SIGN, *(GARDEN_STOOL,) * 4):
+            self.assertTrue(economy.buy(upgrade, 0))
+        self.assertFalse(economy.buy(MOKA_POT, 1999))
+        self.assertTrue(economy.buy(MOKA_POT, 2000))
+        self.assertEqual(economy.last_sale, (2000, 180))
+        self.assertEqual(economy.balance, 170)
+        economy.balance = 7000
+        self.assertFalse(economy.buy(MOKA_POT, 2000))
+        economy.advance(4000)
+        self.assertEqual(economy.last_sale, (4000, 380))
+        self.assertEqual(economy.balance, 7380)
+
     def test_garden_stools_are_bought_individually_and_stack_with_profit_upgrades(self):
         economy = CafeEconomy()
         economy.balance = 1399

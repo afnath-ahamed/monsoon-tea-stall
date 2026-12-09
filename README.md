@@ -22,7 +22,8 @@ future sale, and puts up a hanging banner and a sign beside the stall.
 Occasionally a sale drops a gold coin. Click
 the coin to collect a ¥20 tip. **Paper Lantern** costs ¥1,200 and increases
 the tip chance from 25% to 27%. Buy up to four **Garden Stools** one at a time
-for ¥750 each. Each seat adds ¥25 per sale. Ceramic Dripper is a preview.
+for ¥750 each. Each seat adds ¥25 per sale. **Moka Pot** costs ¥7,000, adds a
+coffee maker to the counter, and earns an extra ¥200 per sale.
 
 ## Settings
 
