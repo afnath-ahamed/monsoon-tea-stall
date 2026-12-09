@@ -43,7 +43,7 @@ class SettingsTests(unittest.TestCase):
                 self.assertEqual(self.settings.category, "Accessibility")
                 self.assertTrue(self.settings.reset_available())
                 click(tabs["Audio"].center)
-                self.assertFalse(self.settings.reset_available())
+                self.assertTrue(self.settings.reset_available())
 
     def test_category_focus_and_accessibility_reset(self):
         size = (1280, 720)

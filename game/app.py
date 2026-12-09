@@ -6,6 +6,7 @@ from math import ceil
 import pygame
 from pygame._sdl2 import Window
 
+from .audio import CafeAudio
 from .config import load_settings, load_theme
 from .cursor import install_cursor
 from .economy import CafeEconomy
@@ -97,6 +98,8 @@ class Application:
         sizes = {value for value in WINDOW_PRESETS if fit_window_size(value, self.desktop) == value}
         sizes.update((self.windowed_size, default_size))
         self.settings = SettingsScreen(theme, self.defaults, tuple(sorted(sizes)))
+        self.audio = CafeAudio(self.preferences)
+        self.settings.audio_available = self.audio.available
         self.attach_resize_hook(self.preferences.fullscreen)
 
     def attach_resize_hook(self, fullscreen):
@@ -128,6 +131,7 @@ class Application:
     def commit(self, preferences):
         self.preferences = preferences
         self.menu.use_preferences(preferences)
+        self.audio.set_volumes(preferences)
         save_preferences(self.path, preferences)
 
     def restore_display(self, previous_size, notice):
@@ -321,16 +325,20 @@ class Application:
             elif event.type in (pygame.WINDOWLEAVE, pygame.WINDOWFOCUSLOST):
                 self.game_pointer = None
             if event.type == pygame.KEYDOWN and self.preferences.bindings.matches("back", event.key):
+                self.audio.play_effect("menu")
                 self.pause_game(now)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if self.pause_button_rect(size).collidepoint(event.pos):
+                    self.audio.play_effect("menu")
                     self.pause_game(now)
                     return True
                 now = self.game_time(now)
                 economy = self.game_screen.economy
                 sale_due = now >= economy.next_sale
-                changed = self.game_screen.click(event.pos, size, self.preferences.text_scale, now)
-                if changed or (sale_due and now < economy.next_sale):
+                effect = self.game_screen.click(event.pos, size, self.preferences.text_scale, now)
+                if effect:
+                    self.audio.play_effect(effect)
+                if effect or (sale_due and now < economy.next_sale):
                     self.save_progress(now)
             return True
         if self.menu.screen is Screen.SETTINGS:
@@ -344,9 +352,13 @@ class Application:
                 self.apply(self.settings.reset(self.preferences), now, reset=True)
             elif isinstance(command, Preferences):
                 self.apply(command, now)
+            if command is not None:
+                self.audio.play_effect("menu")
             return True
 
         action = self.menu.handle(event, size, self.preferences.fullscreen)
+        if action is not None:
+            self.audio.play_effect("menu")
         if action is Action.START:
             if self.save_exists:
                 self.menu.show(Screen.CONFIRM_NEW_GAME)
@@ -385,6 +397,9 @@ class Application:
                 if not self.handle(event, pygame.display.get_surface().get_size(), now):
                     return
             screen = pygame.display.get_surface()
+            audio_scene = ("game" if self.menu.screen is Screen.GAME
+                           else "paused" if self.paused_at is not None else "title")
+            self.audio.update(audio_scene)
             seconds = None if not self.preview else ceil((self.preview.deadline - now) / 1000)
             animating = False
             if self.menu.screen is Screen.GAME:

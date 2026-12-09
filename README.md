@@ -38,13 +38,20 @@ balance, upgrades, individual seats, and any uncollected tip. Sales pause
 while you're away. The save is stored in `cafe-save.json` beside your player
 preferences.
 
+## Audio
+
+The original synthesized tracks **Maple Morning** and **Lantern Evening**
+play in rotation. Forest ambience loops in the café, softens during pause,
+and fades out at the title. Menu actions, purchases, and collected tips
+have distinct sounds. The game runs silently if audio output is unavailable.
+
 ## Settings
 
 - **Display** selects window mode, window size, and frame rate. Fullscreen uses
   the desktop resolution in a borderless window. Confirm a mode change within
   10 seconds or the previous mode returns.
-- **Audio** shows the status of audio support. Volume controls will appear once
-  audio is connected.
+- **Audio** adjusts Master, Music, Ambience, and Sound Effects volume in
+  5% steps. Changes apply immediately and save with your preferences.
 - **Accessibility** adjusts UI scale, text size, and the contrast of focus outlines.
 - **Controls** rebinds menu navigation, value adjustment, Confirm, and Back.
   Arrow keys are the primary navigation controls, with W/S/A/D as alternates.

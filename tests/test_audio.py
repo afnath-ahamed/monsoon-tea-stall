@@ -1,0 +1,66 @@
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import pygame
+
+from game.audio import CafeAudio
+from game.config import load_theme
+from game.preferences import Preferences, load_preferences, save_preferences
+from game.settings_screen import SettingsScreen
+
+
+class AudioTests(unittest.TestCase):
+    def test_playback_playlist_scene_transitions_and_live_volume(self):
+        defaults = Preferences()
+        with patch.dict("os.environ", {"SDL_AUDIODRIVER": "dummy"}):
+            self.addCleanup(pygame.mixer.quit)
+            audio = CafeAudio(defaults)
+            self.assertTrue(audio.available)
+            audio.update("title")
+            self.assertEqual(audio.track_index, 0)
+            self.assertTrue(pygame.mixer.music.get_busy())
+            for scene in ("game", "paused", "game"):
+                audio.update(scene)
+                self.assertTrue(audio.ambience.get_busy())
+                self.assertEqual(audio.track_index, 0)
+            audio.update("paused")
+            self.assertAlmostEqual(audio.ambience.get_volume(), .14, delta=.01)
+            for name in ("menu", "purchase", "tip"):
+                audio.play_effect(name)
+                self.assertGreater(audio.effects[name].get_num_channels(), 0)
+            audio.set_volumes(replace(defaults, master_volume=0))
+            self.assertEqual(pygame.mixer.music.get_volume(), 0)
+            self.assertEqual(audio.ambience.get_volume(), 0)
+            for expected in (1, 0):
+                pygame.mixer.music.stop()
+                audio.update("paused")
+                self.assertEqual(audio.track_index, expected)
+                self.assertTrue(pygame.mixer.music.get_busy())
+                self.assertEqual(pygame.mixer.music.get_volume(), 0)
+            audio.update("title")
+            self.assertEqual(audio.track_index, 0)
+
+    def test_unavailable_audio_allows_silent_operation(self):
+        with patch.object(pygame.mixer, "init", side_effect=pygame.error("No device")):
+            audio = CafeAudio(Preferences())
+        self.assertFalse(audio.available)
+        audio.update("game")
+        audio.play_effect("purchase")
+        audio.set_volumes(Preferences())
+
+    def test_audio_settings_round_trip_and_reset(self):
+        defaults = Preferences()
+        screen = SettingsScreen(load_theme(), defaults, ())
+        screen.select_category("Audio")
+        updated = replace(defaults, master_volume=0, frame_rate=30)
+        self.assertEqual(screen.activate("master_volume", updated, -1).master_volume, 0)
+        for name in ("master_volume", "music_volume", "ambience_volume", "effects_volume"):
+            updated = screen.activate(name, updated)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "preferences.json"
+            save_preferences(path, updated)
+            self.assertEqual(load_preferences(path, defaults), updated)
+        self.assertEqual(screen.reset(updated), replace(defaults, frame_rate=30))

@@ -7,7 +7,7 @@ import pygame
 
 from .controls import MENU_ACTIONS, assignable, key_label
 from .menu import fit_ui_scale
-from .preferences import FRAME_RATES, SCALES
+from .preferences import AUDIO_FIELDS, FRAME_RATES, SCALES, VOLUMES
 
 
 CATEGORIES = ("Display", "Audio", "Accessibility", "Controls")
@@ -34,6 +34,7 @@ class SettingsScreen:
         self.theme = theme
         self.defaults = defaults
         self.sizes = sizes
+        self.audio_available = True
         self.open()
         path = theme.typography.font_file
         self.font_path = str(path) if path else None
@@ -66,6 +67,11 @@ class SettingsScreen:
                 Option("ui_scale", "UI Scale", SCALES),
                 Option("text_scale", "Text Size", SCALES),
                 Option("high_contrast", "High-Contrast Focus", (False, True)),
+            ]
+        if self.category == "Audio":
+            return [
+                Option(name, label, VOLUMES, self.audio_available)
+                for name, label in zip(AUDIO_FIELDS, ("Master", "Music", "Ambience", "Sound Effects"))
             ]
         if self.category == "Controls":
             return [Option(name, action.label) for name, action in MENU_ACTIONS.items()]
@@ -139,6 +145,7 @@ class SettingsScreen:
     def reset(self, preferences):
         fields = {
             "Display": ("fullscreen", "window_size", "frame_rate"),
+            "Audio": AUDIO_FIELDS,
             "Accessibility": ("ui_scale", "text_scale", "high_contrast"),
             "Controls": ("bindings",),
         }.get(self.category, ())
@@ -162,11 +169,14 @@ class SettingsScreen:
                     return None
                 current = getattr(preferences, name)
                 index = option.values.index(current) if current in option.values else -1
-                return replace(preferences, **{name: option.values[(index + direction) % len(option.values)]})
+                index += direction
+                if name in AUDIO_FIELDS:
+                    index = max(0, min(index, len(option.values) - 1))
+                return replace(preferences, **{name: option.values[index % len(option.values)]})
         return None
 
     def reset_available(self):
-        return self.category != "Audio"
+        return self.category != "Audio" or self.audio_available
 
     @staticmethod
     def dialog_buttons(size):
@@ -415,9 +425,8 @@ class SettingsScreen:
                     text("›", 32, (selection.right - 19, selection.centery), anchor="center")
 
         notice = self.notice
-        if self.category == "Audio":
-            text("Audio controls will appear when the game has sound.", 25,
-                 (content.x, content.y + 8), max_width=content.width)
+        if self.category == "Audio" and not self.audio_available:
+            notice = "Audio output is unavailable."
         elif self.category == "Controls":
             notice = notice or "Enter and Esc always work · Tab moves between controls"
         elif self.category == "Display" and preferences.fullscreen:

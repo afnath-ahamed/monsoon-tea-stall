@@ -14,6 +14,8 @@ from .controls import BINDINGS_VERSION, Bindings, load_bindings
 
 FRAME_RATES = (30, 60, 120)
 SCALES = (100, 115, 130)
+VOLUMES = tuple(range(0, 101, 5))
+AUDIO_FIELDS = ("master_volume", "music_volume", "ambience_volume", "effects_volume")
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,10 @@ class Preferences:
     text_scale: int = 100
     high_contrast: bool = False
     bindings: Bindings = Bindings()
+    master_volume: int = 80
+    music_volume: int = 55
+    ambience_volume: int = 50
+    effects_volume: int = 70
 
 
 def preferences_path(game_id):
@@ -69,6 +75,7 @@ def load_preferences(path, defaults):
             values.get("bindings"), defaults.bindings,
             legacy=values.get("bindings_version", 1) == 1,
         ),
+        **{field: choice(field, VOLUMES) for field in AUDIO_FIELDS},
     )
 
 
