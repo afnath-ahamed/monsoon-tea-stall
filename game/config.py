@@ -1,6 +1,7 @@
 """Load project defaults independently of the working directory."""
 
 from dataclasses import dataclass, fields
+from math import isfinite
 from pathlib import Path
 import tomllib
 
@@ -79,12 +80,17 @@ class MenuLayout:
     button_radius: int
 
     def __post_init__(self):
-        dimensions = (self.panel_width, self.title_height, self.settings_height,
-                      self.button_width, self.button_height, self.max_scale)
-        if any(value <= 0 for value in dimensions):
-            raise ValueError("Theme dimensions and max_scale must be positive")
-        if min(self.horizontal_margin, self.vertical_margin, self.button_gap) < 0:
-            raise ValueError("Theme margins and button_gap cannot be negative")
+        for field in fields(self):
+            if field.name == "max_scale":
+                continue
+            value = getattr(self, field.name)
+            if type(value) is not int or value < 0:
+                raise ValueError(f"layout.{field.name} must be a nonnegative integer")
+        for name in ("panel_width", "title_height", "settings_height", "button_width", "button_height"):
+            if not getattr(self, name):
+                raise ValueError(f"layout.{name} must be positive")
+        if type(self.max_scale) not in (int, float) or not isfinite(self.max_scale) or self.max_scale <= 0:
+            raise ValueError("layout.max_scale must be a finite positive number")
         if self.button_width > self.panel_width:
             raise ValueError("Theme button_width must fit within panel_width")
         if self.button_top + 3 * self.button_height + 2 * self.button_gap > self.title_height:
