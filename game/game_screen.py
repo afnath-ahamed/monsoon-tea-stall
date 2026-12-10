@@ -33,6 +33,9 @@ class GameScreen:
         self.frame = None
         self.scene_area = pygame.Rect(0, 0, 0, 0)
         self.scene_base = None
+        self.scaled_scene = None
+        self.upgrade_base = None
+        self.upgrade_target = None
         self.content_area = pygame.Rect(0, 0, 0, 0)
         self.economy = CafeEconomy()
 
@@ -104,17 +107,26 @@ class GameScreen:
         panel, scale = panel_geometry(size)
         border = max(1, round(PANEL_BORDER * scale))
         hover = self.upgrade_at(pointer, panel.inflate(-2 * border, -2 * border))
-        if self.frame_key != self.cache_key(size, text_scale, hover, high_contrast):
+        key = self.cache_key(size, text_scale, hover, high_contrast)
+        if self.frame_key is None or self.frame_key[:2] != (size, text_scale):
             self.build_frame(size, text_scale, hover, high_contrast)
+        elif self.frame_key != key:
+            self.refresh_upgrades(text_scale, hover, high_contrast)
+            self.frame_key = key
         if self.scene_base is not None:
-            scene = pygame.transform.smoothscale(self.preview.draw_scene(self.economy), self.scene_area.size)
+            scene = self.preview.draw_scene(self.economy)
+            if self.scaled_scene is None or self.scaled_scene.get_size() != self.scene_area.size:
+                self.scaled_scene = pygame.transform.smoothscale(scene, self.scene_area.size)
+            else:
+                pygame.transform.smoothscale(scene, self.scene_area.size, self.scaled_scene)
             self.frame.blit(self.scene_base, self.scene_area)
-            self.frame.blit(scene, self.scene_area)
+            self.frame.blit(self.scaled_scene, self.scene_area)
         return self.frame
 
     def build_frame(self, size, text_scale, hover=None, high_contrast=False):
         frame = self.fit_background(self.background, size)
         self.scene_base = None
+        self.upgrade_base = None
         panel, scale = panel_geometry(size)
         border = max(1, round(PANEL_BORDER * scale))
         inner = panel.inflate(-2 * border, -2 * border)
@@ -126,6 +138,9 @@ class GameScreen:
             pygame.draw.rect(frame, PANEL_EDGE, panel, border_radius=radius)
 
             paper = self.fit_background(self.leaf_pattern, inner.size).convert_alpha()
+            self.upgrade_target = self.scale_area(self.preview.upgrade_area, inner)
+            if self.upgrade_target.width and self.upgrade_target.height:
+                self.upgrade_base = paper.subsurface(self.upgrade_target.move(-inner.x, -inner.y)).copy()
             contents = pygame.transform.smoothscale(
                 self.preview.draw(text_scale, self.economy, hover, high_contrast), inner.size,
             )
@@ -135,15 +150,25 @@ class GameScreen:
             paper.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
             frame.blit(paper, inner)
 
-            source = self.preview.scene_area
-            width, height = self.preview.size
-            left = round(source.left * inner.width / width)
-            right = round(source.right * inner.width / width)
-            top = round(source.top * inner.height / height)
-            bottom = round(source.bottom * inner.height / height)
-            self.scene_area = pygame.Rect(inner.x + left, inner.y + top, right - left, bottom - top)
+            self.scene_area = self.scale_area(self.preview.scene_area, inner)
             if self.scene_area.width > 0 and self.scene_area.height > 0:
                 self.scene_base = frame.subsurface(self.scene_area).copy()
 
         self.frame = frame
         self.frame_key = self.cache_key(size, text_scale, hover, high_contrast)
+
+    def scale_area(self, source, inner):
+        width, height = self.preview.size
+        left = round(source.left * inner.width / width)
+        right = round(source.right * inner.width / width)
+        top = round(source.top * inner.height / height)
+        bottom = round(source.bottom * inner.height / height)
+        return pygame.Rect(inner.x + left, inner.y + top, right - left, bottom - top)
+
+    def refresh_upgrades(self, text_scale, hover, high_contrast):
+        if self.upgrade_base is None:
+            return
+        layer = self.preview.draw(text_scale, self.economy, hover, high_contrast)
+        panel = pygame.transform.smoothscale(layer.subsurface(self.preview.upgrade_area), self.upgrade_target.size)
+        self.frame.blit(self.upgrade_base, self.upgrade_target)
+        self.frame.blit(panel, self.upgrade_target)

@@ -195,9 +195,10 @@ class Application:
         if self.menu.screen is Screen.GAME:
             frame = self.game_screen.draw(
                 size, self.preferences.text_scale, self.game_pointer, self.preferences.high_contrast,
-            ).copy()
+            )
             self.draw_pause_button(frame)
             if self.save_failed:
+                frame = frame.copy()
                 notice = ("Save failed. Close again to quit without saving." if self.quit_save_failed
                           else "Could not save progress. Retrying during play.")
                 self.menu.draw_scaled_text(
@@ -254,6 +255,8 @@ class Application:
         return (now if self.paused_at is None else self.paused_at) - self.paused_duration
 
     def pause_game(self, now):
+        # The cached gameplay frame includes the Pause button.
+        self.game_screen.frame_key = None
         self.paused_at = now
         game_now = self.game_time(now)
         sale_due = game_now >= self.game_screen.economy.next_sale

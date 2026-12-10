@@ -143,6 +143,9 @@ class BaristaBlink:
 
 
 class CafePreview:
+    # Include a margin for filtering around the upgrade list and balance.
+    upgrade_area = pygame.Rect(30, 154, 452, 537)
+
     def __init__(self, title, theme, fit_background, size):
         self.title = title
         self.theme = theme
