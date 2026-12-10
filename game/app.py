@@ -81,11 +81,13 @@ class Application:
         self.windowed_size = fit_window_size(loaded.window_size, self.desktop)
         self.preferences = replace(loaded, window_size=self.windowed_size)
         self.preview = None
+        self.preview_drawn = False
         self.settings_origin = Screen.TITLE
         self.paused_at = None
         self.paused_duration = 0
         self.game_pointer = None
         self.game_frame_drawn = False
+        self.confirmation_drawn = False
         self.window = None
         try:
             self.update_window_mode(self.windowed_size, self.preferences.fullscreen)
@@ -204,6 +206,7 @@ class Application:
         self.windowed_size = target
         if mode_changed:
             self.preview = DisplayPreview(updated, previous, now + 10_000)
+            self.preview_drawn = False
             self.settings.open_dialog()
         else:
             self.commit(updated)
@@ -245,7 +248,10 @@ class Application:
             frame.blit(shade, (0, 0))
             return self.menu.draw(size, self.preferences.fullscreen, frame)
         if self.menu.screen is not Screen.SETTINGS:
-            return self.menu.draw(size, self.preferences.fullscreen)
+            frame = self.menu.draw(size, self.preferences.fullscreen)
+            if self.menu.screen is Screen.CONFIRM_NEW_GAME:
+                self.confirmation_drawn = True
+            return frame
         frame = self.menu.background_frame(size)
         seconds = None
         preferences = self.preferences
@@ -253,6 +259,8 @@ class Application:
             seconds = max(0, ceil((self.preview.deadline - pygame.time.get_ticks()) / 1000))
             preferences = self.preview.preferences
         self.settings.draw(frame, preferences, seconds)
+        if self.preview is not None:
+            self.preview_drawn = True
         return frame
 
     def pause_button_rect(self, size):
@@ -384,6 +392,8 @@ class Application:
         if self.menu.screen is Screen.SETTINGS:
             preferences = self.preview.preferences if self.preview else self.preferences
             command = self.settings.handle(event, size, preferences, self.preview is not None)
+            if command is Command.KEEP and not self.preview_drawn:
+                return True
             if command is Command.BACK:
                 self.menu.show(self.settings_origin)
             elif command in (Command.KEEP, Command.REVERT):
@@ -396,11 +406,14 @@ class Application:
                 self.audio.play_effect("menu")
             return True
 
+        if self.menu.screen is Screen.CONFIRM_NEW_GAME and not self.confirmation_drawn:
+            return True
         action = self.menu.handle(event, size, self.preferences.fullscreen)
         if action is not None:
             self.audio.play_effect("menu")
         if action is Action.START:
             if self.save_exists:
+                self.confirmation_drawn = False
                 self.menu.show(Screen.CONFIRM_NEW_GAME)
             else:
                 self.new_game(now)
