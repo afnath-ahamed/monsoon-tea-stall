@@ -87,6 +87,8 @@ def save_preferences(path, preferences):
         write_json(path, values)
     except OSError:
         logging.getLogger(__name__).warning("Could not save player preferences", exc_info=True)
+        return False
+    return True
 
 
 def write_json(path, values):

@@ -35,6 +35,8 @@ class SettingsScreen:
         self.defaults = defaults
         self.sizes = sizes
         self.audio_available = True
+        self.music_available = True
+        self.preferences_saved = True
         self.open()
         path = theme.typography.font_file
         self.font_path = str(path) if path else None
@@ -70,7 +72,7 @@ class SettingsScreen:
             ]
         if self.category == "Audio":
             return [
-                Option(name, label, VOLUMES, self.audio_available)
+                Option(name, label, VOLUMES, self.audio_available and (name != "music_volume" or self.music_available))
                 for name, label in zip(AUDIO_FIELDS, ("Master", "Music", "Ambience", "Sound Effects"))
             ]
         if self.category == "Controls":
@@ -427,12 +429,18 @@ class SettingsScreen:
         notice = self.notice
         if self.category == "Audio" and not self.audio_available:
             notice = "Audio output is unavailable."
+        elif self.category == "Audio" and not self.music_available:
+            notice = "Music is unavailable. Ambience and effects are still available."
         elif self.category == "Controls":
             notice = notice or "Enter and Esc always work · Tab moves between controls"
         elif self.category == "Display" and preferences.fullscreen:
             notice = notice or "Window size is available in Windowed mode."
         if notice:
             text(notice, 21, (content.x, size[1] - 134), max_width=content.width)
+        if not self.preferences_saved:
+            y = size[1] - (158 if notice else 134)
+            text("Settings could not be saved. Changes apply for this session.", 21,
+                 (content.x, y), max_width=content.width)
 
         pygame.draw.line(panel, colors.panel_border,
                          (35, size[1] - 105), (size[0] - 38, size[1] - 105), 2)

@@ -102,6 +102,7 @@ class Application:
         self.settings = SettingsScreen(theme, self.defaults, tuple(sorted(sizes)))
         self.audio = CafeAudio(self.preferences)
         self.settings.audio_available = self.audio.available
+        self.settings.music_available = self.audio.music_available
         self.attach_resize_hook(self.preferences.fullscreen)
 
     def attach_resize_hook(self, fullscreen):
@@ -134,7 +135,7 @@ class Application:
         self.preferences = preferences
         self.menu.use_preferences(preferences)
         self.audio.set_volumes(preferences)
-        save_preferences(self.path, preferences)
+        self.settings.preferences_saved = save_preferences(self.path, preferences)
 
     def restore_display(self, previous_size, notice):
         desktop = pygame.display.get_desktop_sizes()[0]
@@ -405,6 +406,9 @@ class Application:
             audio_scene = ("game" if self.menu.screen is Screen.GAME
                            else "paused" if self.paused_at is not None else "title")
             self.audio.update(audio_scene)
+            if self.settings.music_available != self.audio.music_available:
+                self.settings.music_available = self.audio.music_available
+                redraw = True
             seconds = None if not self.preview else ceil((self.preview.deadline - now) / 1000)
             animating = False
             if self.menu.screen is Screen.GAME:

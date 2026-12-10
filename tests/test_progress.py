@@ -186,6 +186,10 @@ class CafeProgressTests(unittest.TestCase):
         frame = app.draw_frame(size)
         game = app.game_screen
         scene = game.scaled_scene
+        target = game.upgrade_target
+        original = pygame.image.tobytes(frame.subsurface(target), "RGBA")
+        game.refresh_upgrades(app.preferences.text_scale, None, app.preferences.high_contrast)
+        self.assertEqual(pygame.image.tobytes(frame.subsurface(target), "RGBA"), original)
         game.economy.balance += 10
         self.assertIs(app.draw_frame(size), frame)
         self.assertIs(game.scaled_scene, scene)
