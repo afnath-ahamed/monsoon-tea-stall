@@ -179,6 +179,23 @@ class CafeProgressTests(unittest.TestCase):
         self.assertEqual(resumed.game_screen.preview.layer.get_at(sample).a, 255)
         self.assertEqual(resumed.game_screen.economy.visible_upgrades()[1][1], CERAMIC_CUP)
 
+    def test_render_reuses_surfaces_until_geometry_changes(self):
+        app = self.launch()
+        self.click_menu(app, Action.START, 0)
+        size = (1280, 720)
+        frame = app.draw_frame(size)
+        game = app.game_screen
+        scene = game.scaled_scene
+        game.economy.balance += 10
+        self.assertIs(app.draw_frame(size), frame)
+        self.assertIs(game.scaled_scene, scene)
+        app.pause_game(100)
+        self.assertIsNot(app.draw_frame(size), frame)
+        app.resume_game(200)
+        resized = app.draw_frame((480, 720))
+        self.assertEqual(resized.get_size(), (480, 720))
+        self.assertIsNot(game.scaled_scene, scene)
+
     def test_upgrade_hover_tracks_visible_rows_and_clears_on_window_leave(self):
         app = self.launch()
         self.click_menu(app, Action.START, 0)
