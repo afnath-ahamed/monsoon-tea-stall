@@ -296,6 +296,8 @@ class CafeProgressTests(unittest.TestCase):
             self.click_menu(app, Action.RESUME, 220)
             self.assertIs(app.menu.screen, Screen.GAME)
             self.assertTrue(app.save_failed)
+            app.pause_game(225)
+            self.assertEqual(app.menu.notice, "Could not save progress. Retrying during play.")
             self.assertTrue(app.handle(event, size, 230))
         self.assertEqual(load_progress(app.progress_path).balance, 80)
         app.draw_frame(size)

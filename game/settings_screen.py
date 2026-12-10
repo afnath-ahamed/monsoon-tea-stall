@@ -454,9 +454,8 @@ class SettingsScreen:
         if notice:
             text(notice, 21, (content.x, size[1] - 134), max_width=content.width)
         if not self.preferences_saved:
-            y = size[1] - (158 if notice else 134)
-            text("Settings could not be saved. Changes apply for this session.", 21,
-                 (content.x, y), max_width=content.width)
+            text("Settings could not be saved. Changes apply for this session.", 15,
+                 (size[0] // 2, size[1] - 4), anchor="midbottom", max_width=size[0] - 76)
 
         pygame.draw.line(panel, colors.panel_border,
                          (35, size[1] - 105), (size[0] - 38, size[1] - 105), 2)
