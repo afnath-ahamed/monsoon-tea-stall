@@ -359,12 +359,15 @@ class Application:
     def handle(self, event, size, now):
         if event.type == pygame.QUIT:
             if self.menu.screen is Screen.GAME or self.paused_at is not None:
+                if self.quit_save_failed and not self.screen_drawn:
+                    return True
                 game_now = self.game_time(now)
                 self.game_screen.economy.advance(game_now)
                 if not self.save_progress(game_now):
                     if self.quit_save_failed:
                         return False
                     self.quit_save_failed = True
+                    self.screen_drawn = False
                     if self.paused_at is not None:
                         if self.preview is not None:
                             self.resolve_preview(keep=False)
