@@ -29,7 +29,9 @@ class CafeProgressTests(unittest.TestCase):
         self.hook = self.enterContext(ExitStack())
 
     def launch(self):
-        return Application(load_settings(), load_theme(), self.prefs, self.hook)
+        app = Application(load_settings(), load_theme(), self.prefs, self.hook)
+        app.draw_frame(pygame.display.get_surface().get_size())
+        return app
 
     def test_malformed_settings_report_a_launch_error(self):
         path = self.prefs.with_name("settings.toml")
@@ -45,7 +47,7 @@ class CafeProgressTests(unittest.TestCase):
 
     def test_invalid_frame_rate_reports_a_launch_error(self):
         path = self.prefs.with_name("settings.toml")
-        for expression in ('"fast"', "0", "true"):
+        for expression in ('"fast"', "0", "true", "2000", "59"):
             with self.subTest(expression=expression):
                 path.write_text(
                     '[game]\nid = "cafe"\ntitle = "Café"\nwidth = 1280\nheight = 720\n'
@@ -202,6 +204,7 @@ class CafeProgressTests(unittest.TestCase):
         second.draw_frame((1280, 720))
         self.click_menu(second, Action.BACK, 15_100)
         self.assertEqual(second.progress_path.read_bytes(), original)
+        second.draw_frame((1280, 720))
         self.click_menu(second, Action.CONTINUE, 16_000)
         restored = second.game_screen.economy
         self.assertEqual(restored.balance, economy.balance)
@@ -230,6 +233,7 @@ class CafeProgressTests(unittest.TestCase):
         second.handle(escape, (1280, 720), 16_100)
         second.draw_frame((1280, 720))
         self.click_menu(second, Action.SAVE_AND_TITLE, 16_100)
+        second.draw_frame((1280, 720))
         self.click_menu(second, Action.START, 16_100)
         second.draw_frame((1280, 720))
         self.click_menu(second, Action.REPLACE_SAVE, 16_100)
@@ -348,6 +352,7 @@ class CafeProgressTests(unittest.TestCase):
         app.handle(click, size, 210)
         self.assertEqual(app.progress_path.read_bytes(), original)
         app.menu.show(Screen.TITLE)
+        app.draw_frame(size)
         app.handle(click, size, 300)
         app.draw_frame(size)
         self.click_menu(app, Action.REPLACE_SAVE, 310)
@@ -562,6 +567,9 @@ class CafeProgressTests(unittest.TestCase):
         self.click_menu(app, Action.SETTINGS, 1500)
         self.assertEqual(app.menu.screen, Screen.SETTINGS)
         escape = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)
+        app.handle(escape, size, 1500)
+        self.assertEqual(app.menu.screen, Screen.SETTINGS)
+        app.draw_frame(size)
         app.handle(escape, size, 20_000)
         self.assertEqual(app.menu.screen, Screen.PAUSED)
         self.assertEqual(app.game_time(20_000), 1000)
@@ -570,6 +578,7 @@ class CafeProgressTests(unittest.TestCase):
         app.draw_frame(size)
         app.handle(escape, size, 21_000)
         self.assertEqual(app.menu.screen, Screen.GAME)
+        app.draw_frame(size)
         app.game_screen.advance(app.game_time(21_999))
         self.assertIsNone(economy.last_sale)
         app.handle(escape, size, 22_000)
@@ -583,5 +592,24 @@ class CafeProgressTests(unittest.TestCase):
         self.assertEqual(app.menu.screen, Screen.TITLE)
         saved = load_progress(app.progress_path)
         self.assertEqual((saved.balance, saved.until_sale), (90, 2000))
+        app.draw_frame(size)
         self.click_menu(app, Action.CONTINUE, 51_000)
         self.assertEqual(app.game_screen.economy.next_sale, 53_000)
+
+    def test_save_and_title_click_cannot_open_settings_before_redraw(self):
+        app = self.launch()
+        size = pygame.display.get_surface().get_size()
+        app.new_game(0)
+        app.pause_game(100)
+        app.draw_frame(size)
+        area, buttons = app.menu.layout(size, False)
+        button = next(rect for _, action, rect in buttons if action is Action.SAVE_AND_TITLE)
+        click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=button.move(area.topleft).center)
+
+        app.handle(click, size, 100)
+        self.assertIs(app.menu.screen, Screen.TITLE)
+        app.handle(click, size, 100)
+        self.assertIs(app.menu.screen, Screen.TITLE)
+        app.draw_frame(size)
+        self.click_menu(app, Action.SETTINGS, 110)
+        self.assertIs(app.menu.screen, Screen.SETTINGS)

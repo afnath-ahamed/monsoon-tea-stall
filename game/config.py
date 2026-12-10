@@ -7,6 +7,8 @@ import tomllib
 
 import pygame
 
+from .preferences import FRAME_RATES
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,8 +24,9 @@ class Settings:
     game_background: Path | None = None
 
     def __post_init__(self):
-        if type(self.frame_rate) is not int or not 0 < self.frame_rate <= 2_147_483_647:
-            raise ValueError("display.frame_rate must be a positive 32-bit integer")
+        if type(self.frame_rate) is not int or self.frame_rate not in FRAME_RATES:
+            choices = ", ".join(map(str, FRAME_RATES))
+            raise ValueError(f"display.frame_rate must be one of {choices}")
         if any(type(dimension) is not int or dimension <= 0 for dimension in self.size):
             raise ValueError("game.width and game.height must be positive integers")
         if type(self.fullscreen) is not bool:
