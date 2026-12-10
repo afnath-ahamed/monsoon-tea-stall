@@ -288,6 +288,31 @@ class CafeProgressTests(unittest.TestCase):
         self.assertEqual(resumed.game_screen.preview.layer.get_at(sample).a, 255)
         self.assertEqual(resumed.game_screen.economy.visible_upgrades()[1][1], CERAMIC_CUP)
 
+    def test_clicks_before_redraw_use_the_last_drawn_upgrade_order(self):
+        app = self.launch()
+        size = pygame.display.get_surface().get_size()
+        self.click_menu(app, Action.START, 0)
+        game = app.game_screen
+        game.economy.balance = 1000
+        app.draw_frame(size)
+        area = game.content_area
+
+        def click(index):
+            row = game.preview.upgrade_row(index)
+            point = (area.x + round(row.centerx * area.w / game.preview.size[0]),
+                     area.y + round(row.centery * area.h / game.preview.size[1]))
+            app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=point), size, 100)
+
+        click(0)
+        click(1)
+        click(1)
+        self.assertEqual(game.economy.purchased, {COUNTER_REPAIR: 1, MAPLEWOOD_SIGN: 1})
+        self.assertEqual(game.economy.balance, 350)
+        app.draw_frame(size)
+        click(1)
+        self.assertEqual(game.economy.purchased[CERAMIC_CUP], 1)
+        self.assertEqual(game.economy.balance, 50)
+
     def test_render_reuses_surfaces_until_geometry_changes(self):
         app = self.launch()
         self.click_menu(app, Action.START, 0)
