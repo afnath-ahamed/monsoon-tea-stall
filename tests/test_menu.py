@@ -102,16 +102,21 @@ class MenuTests(unittest.TestCase):
                     self.assertIs(self.menu.handle(click, size, False), action)
                 self.assertEqual(self.menu.draw(size, False).get_size(), size)
 
-    def test_invalid_theme_colors_report_the_field_on_startup(self):
+    def test_invalid_theme_values_report_the_field_on_startup(self):
         original = (PROJECT_ROOT / "theme.toml").read_text(encoding="utf-8")
         with TemporaryDirectory() as directory:
             path = Path(directory) / "theme.toml"
-            for field, expected in (("heading_text", "palette.heading_text"),
-                                    ("hover", "settings_screen.hover")):
+            for field, value, expected in (
+                ("heading_text", '"not-a-color"', "palette.heading_text"),
+                ("hover", '"not-a-color"', "settings_screen.hover"),
+                ("button_radius", "1.5", "layout.button_radius"),
+                ("button_top", "-20", "layout.button_top"),
+                ("max_scale", "nan", "layout.max_scale"),
+            ):
                 with self.subTest(field=field):
                     lines = original.splitlines()
                     index = next(i for i, line in enumerate(lines) if line.startswith(f"{field} ="))
-                    lines[index] = f'{field} = "not-a-color"'
+                    lines[index] = f"{field} = {value}"
                     path.write_text("\n".join(lines), encoding="utf-8")
                     with (
                         patch.object(app, "load_theme", side_effect=lambda: load_theme(path)),
