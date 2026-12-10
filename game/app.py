@@ -34,6 +34,10 @@ def background_crop(source_rect, window_size):
 
 
 def fit_background(image, window_size):
+    if image.get_size() == (1, 1):
+        frame = pygame.Surface(window_size)
+        frame.fill(image.get_at((0, 0)))
+        return frame
     crop = background_crop(image.get_rect(), window_size)
     return pygame.transform.smoothscale(image.subsurface(crop), window_size)
 
