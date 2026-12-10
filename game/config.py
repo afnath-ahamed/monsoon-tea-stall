@@ -1,8 +1,10 @@
 """Load project defaults independently of the working directory."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 import tomllib
+
+import pygame
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -130,17 +132,31 @@ def load_theme(path: Path = PROJECT_ROOT / "theme.toml") -> Theme:
     if not isinstance(typography, dict) or not isinstance(screen, dict):
         raise ValueError("typography and settings_screen must be TOML tables")
     font_file = typography.get("font_file")
+    palette = Palette(**theme["palette"])
+    screen_colors = {
+        "settings_row": screen.get("row", "#f8efe2"),
+        "settings_selected": screen.get("selected", "#f8e1c1"),
+        "settings_hover": screen.get("hover", "#f2e8d9"),
+        "settings_active_accent": screen.get("active_accent", "#a66238"),
+        "strong_focus": screen.get("strong_focus", "#181321"),
+    }
+    colors = {f"palette.{field.name}": getattr(palette, field.name) for field in fields(palette)}
+    colors.update({f"settings_screen.{name.removeprefix('settings_')}": color
+                   for name, color in screen_colors.items()})
+    for name, color in colors.items():
+        try:
+            if not isinstance(color, str):
+                raise TypeError("expected a color string")
+            pygame.Color(color)
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"{name} must be a valid color, got {color!r}") from error
     return Theme(
-        palette=Palette(**theme["palette"]),
+        palette=palette,
         typography=Typography(
             font_file=path.parent / font_file if font_file else None,
             heading_size=typography["heading_size"],
             button_size=typography["button_size"],
         ),
         layout=MenuLayout(**theme["layout"]),
-        settings_row=screen.get("row", "#f8efe2"),
-        settings_selected=screen.get("selected", "#f8e1c1"),
-        settings_hover=screen.get("hover", "#f2e8d9"),
-        settings_active_accent=screen.get("active_accent", "#a66238"),
-        strong_focus=screen.get("strong_focus", "#181321"),
+        **screen_colors,
     )

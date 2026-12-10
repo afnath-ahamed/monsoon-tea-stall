@@ -82,6 +82,47 @@ class MenuTests(unittest.TestCase):
         event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=second.center, button=1)
         self.assertEqual(menu.handle(event, size, False), Action.SETTINGS)
 
+    def test_compact_title_preserves_all_buttons_when_continue_appears(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "theme.toml"
+            text = (PROJECT_ROOT / "theme.toml").read_text(encoding="utf-8")
+            path.write_text(text.replace("title_height = 430", "title_height = 350"), encoding="utf-8")
+            self.menu.theme = load_theme(path)
+        self.menu.has_progress = True
+        for size in ((1280, 720), (320, 700), (1800, 310)):
+            with self.subTest(size=size):
+                area, buttons = self.menu.layout(size, False)
+                self.assertEqual([action for _, action, _ in buttons],
+                                 [Action.CONTINUE, Action.START, Action.SETTINGS, Action.QUIT])
+                for _, action, rect in buttons:
+                    screen_rect = rect.move(area.topleft)
+                    self.assertTrue(area.contains(screen_rect))
+                    self.assertTrue(pygame.Rect((0, 0), size).contains(screen_rect))
+                    click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=screen_rect.center, button=1)
+                    self.assertIs(self.menu.handle(click, size, False), action)
+                self.assertEqual(self.menu.draw(size, False).get_size(), size)
+
+    def test_invalid_theme_colors_report_the_field_on_startup(self):
+        original = (PROJECT_ROOT / "theme.toml").read_text(encoding="utf-8")
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "theme.toml"
+            for field, expected in (("heading_text", "palette.heading_text"),
+                                    ("hover", "settings_screen.hover")):
+                with self.subTest(field=field):
+                    lines = original.splitlines()
+                    index = next(i for i, line in enumerate(lines) if line.startswith(f"{field} ="))
+                    lines[index] = f'{field} = "not-a-color"'
+                    path.write_text("\n".join(lines), encoding="utf-8")
+                    with (
+                        patch.object(app, "load_theme", side_effect=lambda: load_theme(path)),
+                        patch.object(app, "show_launch_error") as notice,
+                        patch.object(app, "Application") as application,
+                    ):
+                        app.main()
+                    application.assert_not_called()
+                    self.assertIn("theme.toml", notice.call_args.args[1])
+                    self.assertIn(expected, notice.call_args.args[1])
+
     def test_startup_and_screen_switching_with_display_change(self):
         frames = []
         original_draw = app.Application.draw_frame
