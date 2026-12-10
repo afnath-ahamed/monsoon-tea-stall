@@ -291,6 +291,7 @@ class CafePreview:
             self.scene.blit(ink, ink.get_rect(center=(x + offset, y + offset)))
 
     def draw_scene(self, economy):
+        self.drawn_tip_rect = None
         self.scene.blit(self.backdrop, (0, 0))
         self.scene.blit(self.stall, self.stall_rect)
         if MAPLEWOOD_SIGN in economy.purchased:
@@ -326,7 +327,8 @@ class CafePreview:
         for stool_rect in self.garden_stool_rects[:stool_count]:
             self.scene.blit(self.garden_stool, stool_rect)
         if economy.tip_started is not None:
-            self.scene.blit(self.tip_coin, self.tip_rect(self.leaves.now - economy.tip_started))
+            self.drawn_tip_rect = self.tip_rect(self.leaves.now - economy.tip_started)
+            self.scene.blit(self.tip_coin, self.drawn_tip_rect)
         self.draw_earnings(economy.last_sale, (self.stall_rect.right + 41, self.stall_rect.top + 45))
         self.draw_earnings(economy.last_tip, (self.stall_rect.left - 61, self.floor_rect.top - 35))
         self.scene.blit(self.scene_mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)

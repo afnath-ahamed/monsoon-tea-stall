@@ -2,6 +2,7 @@ from contextlib import ExitStack
 from dataclasses import replace
 import json
 from pathlib import Path
+from random import Random
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -312,6 +313,37 @@ class CafeProgressTests(unittest.TestCase):
         click(1)
         self.assertEqual(game.economy.purchased[CERAMIC_CUP], 1)
         self.assertEqual(game.economy.balance, 50)
+
+    def test_tip_clicks_match_the_drawn_coin_and_only_pay_once(self):
+        app = self.launch()
+        size = pygame.display.get_surface().get_size()
+        self.click_menu(app, Action.START, 0)
+        game = app.game_screen
+        game.economy.random = Random(1)
+        game.economy.balance = 150
+        app.draw_frame(size)
+        preview = game.preview
+
+        def click(point, area, logical_size, now):
+            pixel = (area.x + round(point[0] * area.w / logical_size[0]),
+                     area.y + round(point[1] * area.h / logical_size[1]))
+            return game.click(pixel, size, 100, now)
+
+        self.assertEqual(click(preview.upgrade_row(0).center, game.content_area, preview.size, 2000), "purchase")
+        self.assertEqual(game.economy.tip_started, 2000)
+        scene_size = preview.scene_area.size
+        self.assertIsNone(click(preview.tip_rect(0).center, game.scene_area, scene_size, 2000))
+        self.assertEqual(game.economy.balance, 10)
+
+        game.advance(2520)
+        app.draw_frame(size)
+        drawn = preview.tip_rect(520)
+        point = (drawn.centerx, drawn.centery - 14)
+        self.assertGreater(preview.tip_coin.get_at((point[0] - drawn.x, point[1] - drawn.y)).a, 0)
+        self.assertFalse(preview.tip_rect(553).inflate(10, 10).collidepoint(point))
+        self.assertEqual(click(point, game.scene_area, scene_size, 2553), "tip")
+        self.assertIsNone(click(point, game.scene_area, scene_size, 2553))
+        self.assertEqual(game.economy.balance, 30)
 
     def test_render_reuses_surfaces_until_geometry_changes(self):
         app = self.launch()

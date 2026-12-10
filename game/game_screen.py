@@ -39,10 +39,12 @@ class GameScreen:
         self.content_area = pygame.Rect(0, 0, 0, 0)
         self.economy = CafeEconomy()
         self.drawn_upgrades = None
+        self.drawn_tip = None
 
     def start(self, now, economy=None):
         self.economy = CafeEconomy(now) if economy is None else economy
         self.drawn_upgrades = None
+        self.drawn_tip = None
         self.preview.leaves.start(now)
         self.preview.blink.start(now)
         self.preview.reaction_started = None
@@ -65,10 +67,11 @@ class GameScreen:
             (position[0] - self.scene_area.x) * self.preview.scene_area.width / self.scene_area.width,
             (position[1] - self.scene_area.y) * self.preview.scene_area.height / self.scene_area.height,
         )
-        if self.economy.tip_started is not None:
-            coin = self.preview.tip_rect(now - self.economy.tip_started)
-            if coin.inflate(10, 10).collidepoint(point):
+        if self.drawn_tip is not None:
+            started, coin = self.drawn_tip
+            if started == self.economy.tip_started and coin.inflate(10, 10).collidepoint(point):
                 if self.economy.collect_tip(now):
+                    self.drawn_tip = None
                     return "tip"
                 return None
         started = self.preview.reaction_started
@@ -119,6 +122,7 @@ class GameScreen:
         elif self.frame_key != key:
             self.refresh_upgrades(text_scale, hover, high_contrast)
             self.frame_key = key
+        self.drawn_tip = None
         if self.scene_base is not None:
             scene = self.preview.draw_scene(self.economy)
             if self.scaled_scene is None or self.scaled_scene.get_size() != self.scene_area.size:
@@ -127,6 +131,8 @@ class GameScreen:
                 pygame.transform.smoothscale(scene, self.scene_area.size, self.scaled_scene)
             self.frame.blit(self.scene_base, self.scene_area)
             self.frame.blit(self.scaled_scene, self.scene_area)
+            if self.preview.drawn_tip_rect is not None:
+                self.drawn_tip = self.economy.tip_started, self.preview.drawn_tip_rect
         # The next input batch should use the order the player just saw.
         self.drawn_upgrades = upgrades
         return self.frame
