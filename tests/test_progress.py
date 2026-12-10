@@ -201,6 +201,32 @@ class CafeProgressTests(unittest.TestCase):
         fresh = load_progress(second.progress_path)
         self.assertEqual((fresh.balance, fresh.purchases, fresh.pending_tip), (80, {}, None))
 
+    def test_second_close_saves_after_write_access_recovers(self):
+        app = self.launch()
+        app.new_game(0)
+        app.game_screen.economy.balance = 280
+        event = pygame.event.Event(pygame.QUIT)
+        size = (1280, 720)
+        with patch("game.progress.write_json", side_effect=PermissionError), self.assertLogs("game.app"):
+            self.assertTrue(app.handle(event, size, 100))
+        self.assertEqual(load_progress(app.progress_path).balance, 80)
+        self.assertFalse(app.handle(event, size, 200))
+        self.assertEqual(load_progress(app.progress_path).balance, 280)
+
+    def test_second_close_exits_if_retry_also_fails(self):
+        app = self.launch()
+        app.new_game(0)
+        app.game_screen.economy.balance = 280
+        app.pause_game(100)
+        event = pygame.event.Event(pygame.QUIT)
+        size = (1280, 720)
+        with patch("game.progress.write_json", side_effect=PermissionError) as write, self.assertLogs("game.app"):
+            self.assertTrue(app.handle(event, size, 200))
+            self.assertIn("retries the save", app.menu.notice)
+            self.assertFalse(app.handle(event, size, 300))
+        self.assertEqual(write.call_count, 2)
+        self.assertEqual(load_progress(app.progress_path).balance, 80)
+
     def test_old_save_keeps_its_twenty_yen_coin_and_unlocks_current_bonus(self):
         path = self.prefs.with_name("cafe-save.json")
         path.write_text(json.dumps({

@@ -232,7 +232,7 @@ class Application:
             self.draw_pause_button(frame)
             if self.save_failed:
                 frame = frame.copy()
-                notice = ("Save failed. Close again to quit without saving." if self.quit_save_failed
+                notice = ("Save failed. Closing again retries the save, then exits." if self.quit_save_failed
                           else "Could not save progress. Retrying during play.")
                 self.menu.draw_scaled_text(
                     frame, notice,
@@ -352,17 +352,17 @@ class Application:
     def handle(self, event, size, now):
         if event.type == pygame.QUIT:
             if self.menu.screen is Screen.GAME or self.paused_at is not None:
-                if self.quit_save_failed:
-                    return False
                 game_now = self.game_time(now)
                 self.game_screen.economy.advance(game_now)
                 if not self.save_progress(game_now):
+                    if self.quit_save_failed:
+                        return False
                     self.quit_save_failed = True
                     if self.paused_at is not None:
                         if self.preview is not None:
                             self.resolve_preview(keep=False)
                         self.menu.show(Screen.PAUSED)
-                        self.menu.notice = "Save failed. Close again to quit without saving."
+                        self.menu.notice = "Save failed. Closing again retries the save, then exits."
                     return True
             return False
         if self.menu.screen is Screen.GAME:
