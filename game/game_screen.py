@@ -155,6 +155,7 @@ class GameScreen:
                 self.scene_base = frame.subsurface(self.scene_area).copy()
 
         self.frame = frame
+        self.refresh_upgrades(text_scale, hover, high_contrast)
         self.frame_key = self.cache_key(size, text_scale, hover, high_contrast)
 
     def scale_area(self, source, inner):

@@ -64,3 +64,19 @@ class AudioTests(unittest.TestCase):
             save_preferences(path, updated)
             self.assertEqual(load_preferences(path, defaults), updated)
         self.assertEqual(screen.reset(updated), replace(defaults, frame_rate=30))
+
+    def test_music_failure_leaves_other_volume_controls_enabled(self):
+        defaults = Preferences()
+        settings = SettingsScreen(load_theme(), defaults, ())
+        settings.select_category("Audio")
+        settings.music_available = False
+        self.assertEqual([option.enabled for option in settings.options(defaults)],
+                         [True, False, True, True])
+        self.assertIsNone(settings.activate("music_volume", defaults))
+        self.assertNotEqual(settings.activate("ambience_volume", defaults), defaults)
+
+    def test_preference_write_failure_is_reported_to_caller(self):
+        with patch("game.preferences.write_json", side_effect=PermissionError), self.assertLogs(
+            "game.preferences", level="WARNING"
+        ):
+            self.assertFalse(save_preferences(Path("preferences.json"), Preferences()))
