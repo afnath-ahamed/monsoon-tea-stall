@@ -369,6 +369,29 @@ class SettingsTests(unittest.TestCase):
             Command.REVERT,
         )
 
+    def test_controls_save_error_renders_below_footer_buttons(self):
+        pygame.font.init()
+        self.addCleanup(pygame.font.quit)
+        self.settings.select_category("Controls")
+        preferences = replace(self.preferences, text_scale=130)
+        for size in ((1280, 720), (640, 960)):
+            with self.subTest(size=size):
+                target, logical, _, _, _, footer = self.settings.geometry(size, preferences)
+                buttons_bottom = max(rect.bottom for rect in footer.values())
+                boundary = target.y + round(buttons_bottom * target.height / logical[1]) + 1
+                before = pygame.Surface(size)
+                self.settings.preferences_saved = True
+                self.settings.draw(before, preferences)
+                frame = pygame.Surface(size)
+                self.settings.preferences_saved = False
+                self.settings.draw(frame, preferences)
+                upper = pygame.Rect(0, 0, size[0], boundary)
+                lower = pygame.Rect(0, boundary, size[0], size[1] - boundary)
+                self.assertTrue(pygame.image.tobytes(frame.subsurface(upper), "RGB")
+                                == pygame.image.tobytes(before.subsurface(upper), "RGB"))
+                self.assertTrue(pygame.image.tobytes(frame.subsurface(lower), "RGB")
+                                != pygame.image.tobytes(before.subsurface(lower), "RGB"))
+
     def test_controls_scroll_to_keyboard_focus_when_more_actions_are_added(self):
         size = (1280, 720)
         actions = MENU_ACTIONS | {"interact": ControlAction("Interact", pygame.K_e)}
