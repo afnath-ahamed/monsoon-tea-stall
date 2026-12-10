@@ -24,6 +24,8 @@ class CafeAudio:
     def __init__(self, preferences):
         self.available = False
         self.music_available = False
+        self.forest = None
+        self.effects = {}
         self.track_index = -1
         self.scene = "title"
         try:
@@ -34,7 +36,6 @@ class CafeAudio:
             logging.getLogger(__name__).info("Café audio is unavailable", exc_info=True)
             return
         self.forest = load_sound("forest")
-        self.effects = {}
         for name in ("menu", "purchase", "tip"):
             sound = load_sound(name)
             if sound is not None:

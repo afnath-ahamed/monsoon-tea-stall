@@ -36,6 +36,9 @@ class SettingsScreen:
         self.sizes = sizes
         self.audio_available = True
         self.music_available = True
+        self.ambience_available = True
+        self.effects_available = True
+        self.effects_partial = False
         self.preferences_saved = True
         self.open()
         path = theme.typography.font_file
@@ -72,9 +75,11 @@ class SettingsScreen:
                 Option("high_contrast", "High-Contrast Focus", (False, True)),
             ]
         if self.category == "Audio":
+            channels = (self.music_available, self.ambience_available, self.effects_available)
+            enabled = (any(channels), *channels)
             return [
-                Option(name, label, VOLUMES, self.audio_available and (name != "music_volume" or self.music_available))
-                for name, label in zip(AUDIO_FIELDS, ("Master", "Music", "Ambience", "Sound Effects"))
+                Option(name, label, VOLUMES, self.audio_available and available)
+                for name, label, available in zip(AUDIO_FIELDS, ("Master", "Music", "Ambience", "Sound Effects"), enabled)
             ]
         if self.category == "Controls":
             return [Option(name, action.label) for name, action in MENU_ACTIONS.items()]
@@ -431,8 +436,17 @@ class SettingsScreen:
         notice = self.notice
         if self.category == "Audio" and not self.audio_available:
             notice = "Audio output is unavailable."
-        elif self.category == "Audio" and not self.music_available:
-            notice = "Music is unavailable. Ambience and effects are still available."
+        elif self.category == "Audio":
+            unavailable = [
+                label for label, available in (
+                    ("music", self.music_available), ("ambience", self.ambience_available),
+                    ("sound effects", self.effects_available),
+                ) if not available
+            ]
+            if self.effects_partial:
+                unavailable.append("some sound effects")
+            if unavailable:
+                notice = "Unavailable audio: " + ", ".join(unavailable) + "."
         elif self.category == "Controls":
             notice = notice or "Enter and Esc always work · Tab moves between controls"
         elif self.category == "Display" and preferences.fullscreen:

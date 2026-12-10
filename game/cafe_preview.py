@@ -5,6 +5,7 @@ from random import Random
 
 import pygame
 
+from .artwork import ArtworkError, load_artwork
 from .config import PROJECT_ROOT
 from .economy import (
     CERAMIC_CUP,
@@ -60,10 +61,10 @@ def draw_dash_line(surface, color, start, end):
 
 
 def load_scene_artwork(filename, width):
-    image = pygame.image.load(PROJECT_ROOT / "assets" / filename).convert_alpha()
+    image = load_artwork(filename)
     bounds = image.get_bounding_rect(min_alpha=24)
     if not bounds.width or not bounds.height:
-        raise ValueError(f"{filename} has no visible pixels")
+        raise ArtworkError(f"assets/{filename} has no visible pixels.")
     artwork = image.subsurface(bounds)
     height = max(1, round(width * artwork.get_height() / artwork.get_width()))
     return pygame.transform.smoothscale(artwork, (width, height))
@@ -87,7 +88,9 @@ def load_upgrade_artwork(filename, width, fallback_height, label=None):
 
 def place_barista(stall):
     """Keep the cat and paws visible over the stall's own counter."""
-    artwork = pygame.image.load(PROJECT_ROOT / "assets" / "cafe-cat-barista.png").convert_alpha()
+    artwork = load_artwork("cafe-cat-barista.png")
+    if artwork.get_width() < 1160 or artwork.get_height() < 1134:
+        raise ArtworkError("assets/cafe-cat-barista.png is too small for the barista animation.")
     counter_y = 1080
     crop = pygame.Rect(210, 376, 950, 758)
     cat = pygame.Surface(crop.size, pygame.SRCALPHA)
@@ -171,16 +174,26 @@ class CafePreview:
         self.title = title
         self.theme = theme
         self.size = size
-        sign = pygame.image.load(PROJECT_ROOT / "assets" / "cafe-hanging-sign.png").convert_alpha()
-        sign_bounds = sign.get_bounding_rect(min_alpha=24).inflate(4, 4).clip(sign.get_rect())
-        sign_size = sign_bounds.fit(pygame.Rect(0, 0, 96, 118)).size
-        self.sign = pygame.transform.smoothscale(sign.subsurface(sign_bounds), sign_size)
+        self.sign = None
+        try:
+            sign = load_artwork("cafe-hanging-sign.png")
+        except ArtworkError as error:
+            logging.getLogger(__name__).warning("%s", error)
+        else:
+            bounds = sign.get_bounding_rect(min_alpha=24)
+            if bounds.width and bounds.height:
+                bounds = bounds.inflate(4, 4).clip(sign.get_rect())
+                sign_size = bounds.fit(pygame.Rect(0, 0, 96, 118)).size
+                self.sign = pygame.transform.smoothscale(sign.subsurface(bounds), sign_size)
         self.scene_rect = pygame.Rect(515, 26, 553, 659)
         self.scene_area = self.scene_rect.inflate(-10, -10)
-        self.backdrop = fit_background(
-            pygame.image.load(PROJECT_ROOT / "assets" / "cafe-scene-background.png").convert(),
-            self.scene_area.size,
-        )
+        try:
+            backdrop = load_artwork("cafe-scene-background.png", alpha=False)
+        except ArtworkError as error:
+            logging.getLogger(__name__).warning("%s Using a solid backdrop.", error)
+            backdrop = pygame.Surface((1, 1))
+            backdrop.fill("#561c29")
+        self.backdrop = fit_background(backdrop, self.scene_area.size)
         self.canopy = load_scene_artwork("cafe-leaf-canopy.png", self.scene_area.width)
         self.floor = load_scene_artwork("cafe-floor-strip.png", self.scene_area.width)
         self.floor_rect = self.floor.get_rect(bottomleft=(0, self.scene_area.height))
@@ -362,7 +375,8 @@ class CafePreview:
         if first_line:
             text(last_word, 67, pygame.Rect(title.left, 75, title.width, 66), TITLE_COLOR,
                  anchor="midright", font_path=self.title_font)
-        layer.blit(self.sign, self.sign.get_rect(midleft=(title.right + 15, 77)))
+        if self.sign is not None:
+            layer.blit(self.sign, self.sign.get_rect(midleft=(title.right + 15, 77)))
 
         upgrades = economy.visible_upgrades()
         list_area = pygame.Rect(35, 160, 441, 0)

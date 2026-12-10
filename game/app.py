@@ -8,6 +8,7 @@ from pygame._sdl2 import Window
 from pygame._sdl2.video import messagebox
 
 from .audio import CafeAudio
+from .artwork import ArtworkError
 from .config import PROJECT_ROOT, load_settings, load_theme
 from .cursor import install_cursor
 from .economy import CafeEconomy
@@ -135,6 +136,9 @@ class Application:
         self.audio = CafeAudio(self.preferences)
         self.settings.audio_available = self.audio.available
         self.settings.music_available = self.audio.music_available
+        self.settings.ambience_available = self.audio.forest is not None
+        self.settings.effects_available = bool(self.audio.effects)
+        self.settings.effects_partial = 0 < len(self.audio.effects) < 3
         self.attach_resize_hook(self.preferences.fullscreen)
 
     def attach_resize_hook(self, fullscreen):
@@ -505,7 +509,11 @@ def main():
         pygame.display.init()
         pygame.font.init()
         with ExitStack() as resize_hook:
-            application = Application(settings, theme, path, resize_hook)
+            try:
+                application = Application(settings, theme, path, resize_hook)
+            except ArtworkError as error:
+                show_launch_error(settings.title, f"{error}\nRestore the game files and try again.")
+                return
             application.run()
 
 

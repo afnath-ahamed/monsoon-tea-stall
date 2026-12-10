@@ -96,6 +96,11 @@ class AudioTests(unittest.TestCase):
                          [True, False, True, True])
         self.assertIsNone(settings.activate("music_volume", defaults))
         self.assertNotEqual(settings.activate("ambience_volume", defaults), defaults)
+        settings.ambience_available = False
+        settings.effects_available = False
+        self.assertEqual([option.enabled for option in settings.options(defaults)],
+                         [False, False, False, False])
+        self.assertIsNone(settings.activate("effects_volume", defaults))
 
     def test_preference_write_failure_is_reported_to_caller(self):
         with patch("game.preferences.write_json", side_effect=PermissionError), self.assertLogs(

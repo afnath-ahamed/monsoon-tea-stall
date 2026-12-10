@@ -79,6 +79,41 @@ class CafeProgressTests(unittest.TestCase):
         app.new_game(100)
         self.assertEqual(app.draw_frame(size).get_size(), size)
 
+    def test_optional_scene_artwork_falls_back(self):
+        load_image = pygame.image.load
+        missing = {"cafe-hanging-sign.png", "cafe-scene-background.png",
+                   "cafe-leaf-red.png", "cafe-leaf-orange.png"}
+
+        def load_available(path):
+            if Path(path).name in missing:
+                raise FileNotFoundError(path)
+            return load_image(path)
+
+        with patch.object(pygame.image, "load", side_effect=load_available), self.assertLogs("game"):
+            app = self.launch()
+        app.new_game(0)
+        app.game_screen.advance(600)
+        self.assertEqual(app.draw_frame((1280, 720)).get_size(), (1280, 720))
+
+    def test_missing_required_scene_artwork_reports_a_launch_error(self):
+        load_image = pygame.image.load
+        for missing in ("cafe-leaf-canopy.png", "cafe-floor-strip.png", "cafe-stall.png",
+                        "cafe-cat-barista.png", "cafe-tip-coin.png"):
+            with self.subTest(missing=missing):
+                def load_available(path):
+                    if Path(path).name == missing:
+                        raise pygame.error("Could not decode image")
+                    return load_image(path)
+
+                with (
+                    patch.object(pygame.image, "load", side_effect=load_available),
+                    patch.object(app_module, "preferences_path", return_value=self.prefs),
+                    patch.object(app_module, "show_launch_error") as notice,
+                ):
+                    app_module.main()
+                notice.assert_called_once()
+                self.assertIn(f"assets/{missing}", notice.call_args.args[1])
+
     def test_missing_stool_artwork_uses_a_visible_placeholder(self):
         load_image = pygame.image.load
 
