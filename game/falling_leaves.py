@@ -1,12 +1,13 @@
 """Time-based leaf animation in the café scene's logical coordinates."""
 
 from dataclasses import dataclass, replace
+import logging
 from math import pi, sin
 from random import Random
 
 import pygame
 
-from .config import PROJECT_ROOT
+from .artwork import ArtworkError, load_artwork
 
 
 RED_LEAF = 0
@@ -86,8 +87,18 @@ class FallingLeaves:
         self.random = Random() if random is None else random
         self.sprites = []
         for color in ("red", "orange"):
-            image = pygame.image.load(PROJECT_ROOT / "assets" / f"cafe-leaf-{color}.png").convert_alpha()
-            bounds = image.get_bounding_rect(min_alpha=24)
+            filename = f"cafe-leaf-{color}.png"
+            try:
+                image = load_artwork(filename)
+                bounds = image.get_bounding_rect(min_alpha=24)
+                if not bounds.width or not bounds.height:
+                    raise ArtworkError(f"assets/{filename} has no visible pixels.")
+            except ArtworkError as error:
+                logging.getLogger(__name__).warning("%s Using a leaf placeholder.", error)
+                image = pygame.Surface((40, 48), pygame.SRCALPHA)
+                pygame.draw.polygon(image, "#f39122" if color == "orange" else "#8a193b",
+                                    [(4, 36), (7, 14), (18, 20), (25, 2), (31, 19), (38, 16), (33, 35), (12, 45)])
+                bounds = image.get_bounding_rect()
             target = bounds.fit(pygame.Rect(0, 0, 64, 64))
             self.sprites.append(pygame.transform.smoothscale(image.subsurface(bounds), target.size))
         orange = self.sprites[ORANGE_LEAF]
