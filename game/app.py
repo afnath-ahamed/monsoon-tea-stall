@@ -82,7 +82,7 @@ class Application:
         self.windowed_size = fit_window_size(loaded.window_size, self.desktop)
         self.preferences = replace(loaded, window_size=self.windowed_size)
         self.preview = None
-        self.screen_drawn = False
+        self.drawn_size = None
         self.settings_origin = Screen.TITLE
         self.paused_at = None
         self.paused_duration = 0
@@ -166,7 +166,7 @@ class Application:
 
     def commit(self, preferences):
         if preferences.ui_scale != self.preferences.ui_scale:
-            self.screen_drawn = False
+            self.drawn_size = None
         self.preferences = preferences
         self.menu.use_preferences(preferences)
         self.audio.set_volumes(preferences)
@@ -208,7 +208,7 @@ class Application:
             self.restore_display(previous, "That display mode could not be applied.")
             return
         self.windowed_size = target
-        self.screen_drawn = False
+        self.drawn_size = None
         if mode_changed:
             self.preview = DisplayPreview(updated, previous, now + 10_000)
             self.settings.open_dialog()
@@ -217,7 +217,7 @@ class Application:
 
     def resolve_preview(self, keep):
         preview, self.preview = self.preview, None
-        self.screen_drawn = False
+        self.drawn_size = None
         if keep:
             self.commit(preview.preferences)
         else:
@@ -231,11 +231,11 @@ class Application:
 
     def show_screen(self, screen):
         self.menu.show(screen)
-        self.screen_drawn = False
+        self.drawn_size = None
 
     def draw_frame(self, size):
         frame = self.render_frame(size)
-        self.screen_drawn = True
+        self.drawn_size = size
         return frame
 
     def render_frame(self, size):
@@ -359,7 +359,7 @@ class Application:
     def handle(self, event, size, now):
         if event.type == pygame.QUIT:
             if self.menu.screen is Screen.GAME or self.paused_at is not None:
-                if self.quit_save_failed and not self.screen_drawn:
+                if self.quit_save_failed and self.drawn_size is None:
                     return True
                 game_now = self.game_time(now)
                 self.game_screen.economy.advance(game_now)
@@ -367,7 +367,7 @@ class Application:
                     if self.quit_save_failed:
                         return False
                     self.quit_save_failed = True
-                    self.screen_drawn = False
+                    self.drawn_size = None
                     if self.paused_at is not None:
                         if self.preview is not None:
                             self.resolve_preview(keep=False)
@@ -375,7 +375,10 @@ class Application:
                         self.menu.notice = "Save failed. Closing again retries the save, then exits."
                     return True
             return False
-        if not self.screen_drawn and event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN, pygame.MOUSEWHEEL):
+        if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEWHEEL):
+            if self.drawn_size != size:
+                return True
+        elif event.type == pygame.KEYDOWN and self.drawn_size is None:
             return True
         if self.menu.screen is Screen.GAME:
             if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
