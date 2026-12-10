@@ -1,5 +1,6 @@
 """Draw the static café preview in panel-relative coordinates."""
 
+import logging
 from random import Random
 
 import pygame
@@ -59,9 +60,28 @@ def draw_dash_line(surface, color, start, end):
 
 def load_scene_artwork(filename, width):
     image = pygame.image.load(PROJECT_ROOT / "assets" / filename).convert_alpha()
-    artwork = image.subsurface(image.get_bounding_rect(min_alpha=24))
-    height = round(width * artwork.get_height() / artwork.get_width())
+    bounds = image.get_bounding_rect(min_alpha=24)
+    if not bounds.width or not bounds.height:
+        raise ValueError(f"{filename} has no visible pixels")
+    artwork = image.subsurface(bounds)
+    height = max(1, round(width * artwork.get_height() / artwork.get_width()))
     return pygame.transform.smoothscale(artwork, (width, height))
+
+
+def load_upgrade_artwork(filename, width, fallback_height, label=None):
+    try:
+        return load_scene_artwork(filename, width)
+    except (OSError, pygame.error, ValueError):
+        logging.getLogger(__name__).warning("Using placeholder for upgrade artwork %s", filename, exc_info=True)
+    artwork = pygame.Surface((width, fallback_height), pygame.SRCALPHA)
+    box = artwork.get_rect()
+    pygame.draw.rect(artwork, "#ffbe55", box, border_radius=5)
+    pygame.draw.rect(artwork, "#301621", box, width=2, border_radius=5)
+    if label:
+        font = pygame.font.Font(None, 14)
+        text = font.render(label, True, "#301621")
+        artwork.blit(text, text.get_rect(center=box.center))
+    return artwork
 
 
 def place_barista(stall):
@@ -165,14 +185,16 @@ class CafePreview:
         self.floor_rect = self.floor.get_rect(bottomleft=(0, self.scene_area.height))
         self.stall = load_scene_artwork("cafe-stall.png", round(self.scene_area.width * 0.52))
         self.stall_rect = self.stall.get_rect(midbottom=(self.scene_area.width // 2, self.floor_rect.top))
-        self.repaired_counter = load_scene_artwork("cafe-repaired-counter.png", round(self.stall_rect.width * 0.94))
+        self.repaired_counter = load_upgrade_artwork(
+            "cafe-repaired-counter.png", round(self.stall_rect.width * 0.94), 25,
+        )
         self.counter_rect = self.repaired_counter.get_rect(
             midtop=(self.stall_rect.centerx, self.stall_rect.top + round(self.stall_rect.height * 0.635)),
         )
         shelf_edge = self.counter_rect.left
         shelf_top = self.counter_rect.top
         self.shelf_rect = pygame.Rect(shelf_edge - 56, shelf_top, 65, 14)
-        self.ceramic_cup = load_scene_artwork("cafe-ceramic-cup.png", 32)
+        self.ceramic_cup = load_upgrade_artwork("cafe-ceramic-cup.png", 32, 22, "Cup")
         # Leave clear spaces for the barista's two paws along the counter edge.
         counter_cup_centers = (0.075, 0.21, 0.50, 0.77)
         cup_centers = (shelf_edge - 26,) + tuple(
@@ -190,7 +212,7 @@ class CafePreview:
             (support_anchor, shelf_top + 42),
             (support_anchor, shelf_top + 53),
         )
-        self.moka_pot = load_scene_artwork("cafe-moka-pot.png", 38)
+        self.moka_pot = load_upgrade_artwork("cafe-moka-pot.png", 38, 61, "Moka")
         self.moka_pot_rect = self.moka_pot.get_rect(
             midbottom=(self.stall_rect.left + round(self.stall_rect.width * 0.89), self.counter_rect.top + 2),
         )
@@ -211,13 +233,13 @@ class CafePreview:
         self.layer_key = None
         self.earnings_font = pygame.font.Font(str(TITLE_FONT), 30)
         self.tip_coin = load_scene_artwork("cafe-tip-coin.png", 38)
-        self.lantern = load_scene_artwork("cafe-paper-lantern.png", 35)
+        self.lantern = load_upgrade_artwork("cafe-paper-lantern.png", 35, 75, "Lamp")
         self.lantern_rect = self.lantern.get_rect(midtop=(self.stall_rect.left + 5, self.stall_rect.top + 78))
-        self.maplewood_banner = load_scene_artwork("cafe-maplewood-banner.png", 126)
+        self.maplewood_banner = load_upgrade_artwork("cafe-maplewood-banner.png", 126, 39, "Café")
         self.maplewood_banner_rect = self.maplewood_banner.get_rect(
             midtop=(self.stall_rect.centerx, self.stall_rect.top + 64),
         )
-        sign = load_scene_artwork("cafe-maplewood-sign.png", 54)
+        sign = load_upgrade_artwork("cafe-maplewood-sign.png", 54, 194, "Café")
         self.maplewood_sign = pygame.transform.rotozoom(sign, -5, 1)
         self.maplewood_sign_rect = self.maplewood_sign.get_rect(
             midbottom=(self.stall_rect.right + 38, self.floor_rect.top),
@@ -225,7 +247,7 @@ class CafePreview:
         self.maplewood_sign_rect.bottom += (
             self.maplewood_sign.get_height() - self.maplewood_sign.get_bounding_rect(24).bottom
         )
-        self.garden_stool = load_scene_artwork("cafe-garden-stool.png", 68)
+        self.garden_stool = load_upgrade_artwork("cafe-garden-stool.png", 68, 61, "Stool")
         # Fill the counter starting from the center, then place the stool beside the tip area.
         self.garden_stool_rects = tuple(
             self.garden_stool.get_rect(
