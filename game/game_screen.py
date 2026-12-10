@@ -38,9 +38,11 @@ class GameScreen:
         self.upgrade_target = None
         self.content_area = pygame.Rect(0, 0, 0, 0)
         self.economy = CafeEconomy()
+        self.drawn_upgrades = None
 
     def start(self, now, economy=None):
         self.economy = CafeEconomy(now) if economy is None else economy
+        self.drawn_upgrades = None
         self.preview.leaves.start(now)
         self.preview.blink.start(now)
         self.preview.reaction_started = None
@@ -49,9 +51,12 @@ class GameScreen:
     def click(self, position, size, text_scale, now):
         if self.frame_key is None or self.frame_key[0] != size:
             self.build_frame(size, text_scale)
-        row = self.upgrade_at(position, self.content_area)
+        upgrades = self.drawn_upgrades
+        if upgrades is None:
+            upgrades = self.economy.visible_upgrades()
+        row = self.upgrade_at(position, self.content_area, upgrades)
         if row is not None:
-            if self.economy.buy(self.economy.visible_upgrades()[row][1], now):
+            if self.economy.buy(upgrades[row][1], now):
                 return "purchase"
             return None
         if self.scene_base is None or not self.scene_area.collidepoint(position):
@@ -89,13 +94,13 @@ class GameScreen:
             self.preview.reaction_age = now - self.preview.reaction_started
         return was_visible or bool(leaves.leaves) or blink_changed or reacting or sale_changed or sale_animating or tip_animating
 
-    def upgrade_at(self, position, area):
+    def upgrade_at(self, position, area, upgrades):
         if position is None or not area.collidepoint(position):
             return None
         width, height = self.preview.size
         point = ((position[0] - area.x) * width / area.width,
                  (position[1] - area.y) * height / area.height)
-        for index, _ in enumerate(self.economy.visible_upgrades()):
+        for index, _ in enumerate(upgrades):
             if self.preview.upgrade_row(index).collidepoint(point):
                 return index
         return None
@@ -106,7 +111,8 @@ class GameScreen:
     def draw(self, size, text_scale, pointer=None, high_contrast=False):
         panel, scale = panel_geometry(size)
         border = max(1, round(PANEL_BORDER * scale))
-        hover = self.upgrade_at(pointer, panel.inflate(-2 * border, -2 * border))
+        upgrades = self.economy.visible_upgrades()
+        hover = self.upgrade_at(pointer, panel.inflate(-2 * border, -2 * border), upgrades)
         key = self.cache_key(size, text_scale, hover, high_contrast)
         if self.frame_key is None or self.frame_key[:2] != (size, text_scale):
             self.build_frame(size, text_scale, hover, high_contrast)
@@ -121,6 +127,8 @@ class GameScreen:
                 pygame.transform.smoothscale(scene, self.scene_area.size, self.scaled_scene)
             self.frame.blit(self.scene_base, self.scene_area)
             self.frame.blit(self.scaled_scene, self.scene_area)
+        # The next input batch should use the order the player just saw.
+        self.drawn_upgrades = upgrades
         return self.frame
 
     def build_frame(self, size, text_scale, hover=None, high_contrast=False):
