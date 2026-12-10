@@ -5,6 +5,23 @@ from game.economy import CERAMIC_CUP, COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SI
 
 
 class CafeEconomyTests(unittest.TestCase):
+    def test_batched_sales_match_individual_tip_rolls(self):
+        batched = CafeEconomy(random=Random(7))
+        individual = CafeEconomy(random=Random(7))
+        batched.advance(10_000)
+        for now in range(2000, 10_001, 2000):
+            individual.advance(now)
+        self.assertEqual(batched.balance, 130)
+        self.assertEqual(batched.last_sale, individual.last_sale)
+        self.assertEqual(batched.next_sale, individual.next_sale)
+        self.assertEqual(batched.tip_started, individual.tip_started)
+        self.assertEqual(batched.tip_started, 4000)
+        self.assertEqual(batched.pending_tip_value, 20)
+        self.assertEqual(batched.random.getstate(), individual.random.getstate())
+        self.assertTrue(batched.collect_tip(10_000))
+        self.assertFalse(batched.collect_tip(10_000))
+        self.assertEqual(batched.balance, 150)
+
     def test_tip_value_upgrades_stack_and_only_affect_new_coins(self):
         economy = CafeEconomy(random=Random(1))
         economy.advance(2000)

@@ -59,13 +59,17 @@ class CafeEconomy:
     def advance(self, now):
         if now < self.next_sale:
             return False
-        sales = (now - self.next_sale) // SALE_INTERVAL + 1
+        first_sale = self.next_sale
+        sales = (now - first_sale) // SALE_INTERVAL + 1
         self.balance += sales * self.earned_per_sale
         self.next_sale += sales * SALE_INTERVAL
         self.last_sale = (self.next_sale - SALE_INTERVAL, self.earned_per_sale)
-        if self.tip_started is None and self.random.random() < self.tip_chance:
-            self.tip_started = self.last_sale[0]
-            self.pending_tip_value = self.tip_value
+        if self.tip_started is None:
+            for sale_at in range(first_sale, self.next_sale, SALE_INTERVAL):
+                if self.random.random() < self.tip_chance:
+                    self.tip_started = sale_at
+                    self.pending_tip_value = self.tip_value
+                    break
         return True
 
     def collect_tip(self, now):
