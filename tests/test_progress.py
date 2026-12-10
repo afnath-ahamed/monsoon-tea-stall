@@ -227,6 +227,23 @@ class CafeProgressTests(unittest.TestCase):
         self.assertEqual(write.call_count, 2)
         self.assertEqual(load_progress(app.progress_path).balance, 80)
 
+    def test_resume_cancels_pending_exit_after_failed_save(self):
+        app = self.launch()
+        app.new_game(0)
+        app.game_screen.economy.balance = 280
+        app.pause_game(100)
+        event = pygame.event.Event(pygame.QUIT)
+        size = (1280, 720)
+        with patch("game.progress.write_json", side_effect=PermissionError), self.assertLogs("game.app"):
+            self.assertTrue(app.handle(event, size, 200))
+            self.click_menu(app, Action.RESUME, 220)
+            self.assertIs(app.menu.screen, Screen.GAME)
+            self.assertTrue(app.save_failed)
+            self.assertTrue(app.handle(event, size, 230))
+        self.assertEqual(load_progress(app.progress_path).balance, 80)
+        self.assertFalse(app.handle(event, size, 240))
+        self.assertEqual(load_progress(app.progress_path).balance, 280)
+
     def test_old_save_keeps_its_twenty_yen_coin_and_unlocks_current_bonus(self):
         path = self.prefs.with_name("cafe-save.json")
         path.write_text(json.dumps({

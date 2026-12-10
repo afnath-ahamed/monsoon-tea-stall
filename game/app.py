@@ -307,6 +307,7 @@ class Application:
     def resume_game(self, now):
         self.paused_duration += now - self.paused_at
         self.paused_at = None
+        self.quit_save_failed = False
         self.game_pointer = pygame.mouse.get_pos()
         self.game_frame_drawn = False
         self.menu.show(Screen.GAME)
