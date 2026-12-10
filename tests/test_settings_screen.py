@@ -280,6 +280,9 @@ class SettingsTests(unittest.TestCase):
                         display.assert_called_once_with(size, False)
                     self.assertEqual(load_preferences(path, application.defaults), application.defaults)
                     application.handle(key(pygame.K_ESCAPE), size, 10_201)
+                    self.assertEqual(application.menu.screen, Screen.SETTINGS)
+                    application.draw_frame(size)
+                    application.handle(key(pygame.K_ESCAPE), size, 10_202)
                     self.assertEqual(application.menu.screen, Screen.GAME)
             finally:
                 pygame.quit()

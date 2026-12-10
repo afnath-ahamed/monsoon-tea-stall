@@ -82,14 +82,11 @@ class Application:
         self.windowed_size = fit_window_size(loaded.window_size, self.desktop)
         self.preferences = replace(loaded, window_size=self.windowed_size)
         self.preview = None
-        self.preview_drawn = False
+        self.screen_drawn = False
         self.settings_origin = Screen.TITLE
         self.paused_at = None
         self.paused_duration = 0
         self.game_pointer = None
-        self.game_frame_drawn = False
-        self.pause_drawn = False
-        self.confirmation_drawn = False
         self.window = None
         try:
             self.update_window_mode(self.windowed_size, self.preferences.fullscreen)
@@ -168,6 +165,8 @@ class Application:
             self.window.size = size
 
     def commit(self, preferences):
+        if preferences.ui_scale != self.preferences.ui_scale:
+            self.screen_drawn = False
         self.preferences = preferences
         self.menu.use_preferences(preferences)
         self.audio.set_volumes(preferences)
@@ -209,15 +208,16 @@ class Application:
             self.restore_display(previous, "That display mode could not be applied.")
             return
         self.windowed_size = target
+        self.screen_drawn = False
         if mode_changed:
             self.preview = DisplayPreview(updated, previous, now + 10_000)
-            self.preview_drawn = False
             self.settings.open_dialog()
         else:
             self.commit(updated)
 
     def resolve_preview(self, keep):
         preview, self.preview = self.preview, None
+        self.screen_drawn = False
         if keep:
             self.commit(preview.preferences)
         else:
@@ -229,7 +229,16 @@ class Application:
             return True
         return False
 
+    def show_screen(self, screen):
+        self.menu.show(screen)
+        self.screen_drawn = False
+
     def draw_frame(self, size):
+        frame = self.render_frame(size)
+        self.screen_drawn = True
+        return frame
+
+    def render_frame(self, size):
         if self.menu.screen is Screen.GAME:
             frame = self.game_screen.draw(
                 size, self.preferences.text_scale, self.game_pointer, self.preferences.high_contrast,
@@ -244,21 +253,15 @@ class Application:
                     self.menu.button_font, "#fff5e9", (size[0] // 2, max(1, size[1] // 20)),
                     size[0] * 0.9, 0.8,
                 )
-            self.game_frame_drawn = True
             return frame
         if self.menu.screen is Screen.PAUSED:
             frame = self.game_screen.draw(size, self.preferences.text_scale).copy()
             shade = pygame.Surface(size)
             shade.set_alpha(145)
             frame.blit(shade, (0, 0))
-            frame = self.menu.draw(size, self.preferences.fullscreen, frame)
-            self.pause_drawn = True
-            return frame
+            return self.menu.draw(size, self.preferences.fullscreen, frame)
         if self.menu.screen is not Screen.SETTINGS:
-            frame = self.menu.draw(size, self.preferences.fullscreen)
-            if self.menu.screen is Screen.CONFIRM_NEW_GAME:
-                self.confirmation_drawn = True
-            return frame
+            return self.menu.draw(size, self.preferences.fullscreen)
         frame = self.menu.background_frame(size)
         seconds = None
         preferences = self.preferences
@@ -266,8 +269,6 @@ class Application:
             seconds = max(0, ceil((self.preview.deadline - pygame.time.get_ticks()) / 1000))
             preferences = self.preview.preferences
         self.settings.draw(frame, preferences, seconds)
-        if self.preview is not None:
-            self.preview_drawn = True
         return frame
 
     def pause_button_rect(self, size):
@@ -301,7 +302,6 @@ class Application:
         return (now if self.paused_at is None else self.paused_at) - self.paused_duration
 
     def pause_game(self, now):
-        self.pause_drawn = False
         # The cached gameplay frame includes the Pause button.
         self.game_screen.frame_key = None
         self.paused_at = now
@@ -310,29 +310,26 @@ class Application:
         self.game_screen.advance(game_now)
         if sale_due:
             self.save_progress(game_now)
-        self.menu.show(Screen.PAUSED)
+        self.show_screen(Screen.PAUSED)
 
     def resume_game(self, now):
         self.paused_duration += now - self.paused_at
         self.paused_at = None
         self.quit_save_failed = False
         self.game_pointer = pygame.mouse.get_pos()
-        self.game_frame_drawn = False
-        self.menu.show(Screen.GAME)
+        self.show_screen(Screen.GAME)
 
     def enter_game(self, now, economy):
         self.paused_at = None
         self.paused_duration = 0
         self.game_pointer = pygame.mouse.get_pos()
-        self.game_frame_drawn = False
         self.game_screen.start(now, economy)
-        self.menu.show(Screen.GAME)
+        self.show_screen(Screen.GAME)
 
     def open_settings(self):
         self.settings_origin = self.menu.screen
-        self.pause_drawn = False
         self.settings.open()
-        self.menu.show(Screen.SETTINGS)
+        self.show_screen(Screen.SETTINGS)
 
     def save_progress(self, now, economy=None):
         economy = self.game_screen.economy if economy is None else economy
@@ -357,7 +354,7 @@ class Application:
         if self.save_progress(now, economy):
             self.enter_game(now, economy)
         else:
-            self.menu.show(Screen.TITLE)
+            self.show_screen(Screen.TITLE)
 
     def handle(self, event, size, now):
         if event.type == pygame.QUIT:
@@ -371,10 +368,12 @@ class Application:
                     if self.paused_at is not None:
                         if self.preview is not None:
                             self.resolve_preview(keep=False)
-                        self.menu.show(Screen.PAUSED)
+                        self.show_screen(Screen.PAUSED)
                         self.menu.notice = "Save failed. Closing again retries the save, then exits."
                     return True
             return False
+        if not self.screen_drawn and event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN, pygame.MOUSEWHEEL):
+            return True
         if self.menu.screen is Screen.GAME:
             if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
                 self.game_pointer = event.pos
@@ -384,8 +383,6 @@ class Application:
                 self.audio.play_effect("menu")
                 self.pause_game(now)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if not self.game_frame_drawn:
-                    return True
                 if self.pause_button_rect(size).collidepoint(event.pos):
                     self.audio.play_effect("menu")
                     self.pause_game(now)
@@ -402,10 +399,8 @@ class Application:
         if self.menu.screen is Screen.SETTINGS:
             preferences = self.preview.preferences if self.preview else self.preferences
             command = self.settings.handle(event, size, preferences, self.preview is not None)
-            if command is Command.KEEP and not self.preview_drawn:
-                return True
             if command is Command.BACK:
-                self.menu.show(self.settings_origin)
+                self.show_screen(self.settings_origin)
             elif command in (Command.KEEP, Command.REVERT):
                 self.resolve_preview(keep=command is Command.KEEP)
             elif command is Command.RESET_DISPLAY:
@@ -416,17 +411,12 @@ class Application:
                 self.audio.play_effect("menu")
             return True
 
-        if self.menu.screen is Screen.CONFIRM_NEW_GAME and not self.confirmation_drawn:
-            return True
-        if self.menu.screen is Screen.PAUSED and not self.pause_drawn:
-            return True
         action = self.menu.handle(event, size, self.preferences.fullscreen)
         if action is not None:
             self.audio.play_effect("menu")
         if action is Action.START:
             if self.save_exists:
-                self.confirmation_drawn = False
-                self.menu.show(Screen.CONFIRM_NEW_GAME)
+                self.show_screen(Screen.CONFIRM_NEW_GAME)
             else:
                 self.new_game(now)
         elif action is Action.REPLACE_SAVE:
@@ -438,13 +428,13 @@ class Application:
         elif action is Action.SAVE_AND_TITLE:
             if self.save_progress(self.game_time(now)):
                 self.paused_at = None
-                self.menu.show(Screen.TITLE)
+                self.show_screen(Screen.TITLE)
             else:
                 self.menu.notice = "Could not save. Select Save & Main Menu to retry."
         elif action is Action.SETTINGS:
             self.open_settings()
         elif action is Action.BACK:
-            self.menu.show(Screen.TITLE)
+            self.show_screen(Screen.TITLE)
         return action is not Action.QUIT
 
     def run(self):
