@@ -123,11 +123,24 @@ class SettingsTests(unittest.TestCase):
                     self.assertTrue(widths[0] < widths[1] < widths[2], widths)
 
     def test_binding_conflict_can_be_cancelled_or_swapped(self):
+        pygame.font.init()
+        self.addCleanup(pygame.font.quit)
         size = (1280, 720)
         self.settings.select_category("Controls")
         for decision in (pygame.K_ESCAPE, pygame.K_RETURN):
             self.settings.activate("up", self.preferences)
             self.settings.handle(key(pygame.K_DOWN), size, self.preferences)
+            if decision == pygame.K_RETURN:
+                self.assertIsNone(self.settings.handle(key(decision), size, self.preferences))
+                self.assertIsNotNone(self.settings.conflict)
+                target, logical_size, *_ = self.settings.geometry(size, self.preferences)
+                swap = self.settings.dialog_buttons(logical_size)[0].center
+                point = (target.x + round(swap[0] * target.w / logical_size[0]),
+                         target.y + round(swap[1] * target.h / logical_size[1]))
+                click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=point)
+                self.assertIsNone(self.settings.handle(click, size, self.preferences))
+                self.assertIsNotNone(self.settings.conflict)
+                self.settings.draw(pygame.Surface(size), self.preferences)
             result = self.settings.handle(key(decision), size, self.preferences)
             if decision == pygame.K_ESCAPE:
                 self.assertIsNone(result)

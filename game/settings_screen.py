@@ -51,6 +51,7 @@ class SettingsScreen:
         self.control_offset = 0
         self.capture = None
         self.conflict = None
+        self.conflict_drawn = False
         self.notice = ""
         self.open_dialog()
 
@@ -214,7 +215,7 @@ class SettingsScreen:
         bindings = preferences.bindings
         if self.conflict:
             decision = self.dialog_input(event, point, size, bindings)
-            if decision is None:
+            if decision is None or (decision is Command.KEEP and not self.conflict_drawn):
                 return None
             owner, key, previous = self.conflict
             slot, self.capture, self.conflict = self.capture, None, None
@@ -254,6 +255,7 @@ class SettingsScreen:
                     return None
                 previous = None
             self.conflict = (owner, key, previous)
+            self.conflict_drawn = False
             self.open_dialog()
             return None
         self.capture = None
@@ -492,3 +494,5 @@ class SettingsScreen:
                          border_radius=theme.layout.panel_radius)
         panel.blit(corners, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         frame.blit(pygame.transform.smoothscale(panel, target.size), target)
+        if seconds is None and self.conflict:
+            self.conflict_drawn = True
