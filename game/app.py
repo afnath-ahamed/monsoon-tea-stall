@@ -8,7 +8,7 @@ from pygame._sdl2 import Window
 from pygame._sdl2.video import messagebox
 
 from .audio import CafeAudio
-from .config import load_settings, load_theme
+from .config import PROJECT_ROOT, load_settings, load_theme
 from .cursor import install_cursor
 from .economy import CafeEconomy
 from .game_screen import GameScreen, panel_geometry
@@ -34,6 +34,22 @@ def background_crop(source_rect, window_size):
 def fit_background(image, window_size):
     crop = background_crop(image.get_rect(), window_size)
     return pygame.transform.smoothscale(image.subsurface(crop), window_size)
+
+
+def load_background(path, bundled_name, fallback_color):
+    bundled = PROJECT_ROOT / "assets" / bundled_name
+    try:
+        return pygame.image.load(str(path)).convert(), False
+    except (OSError, pygame.error):
+        logging.getLogger(__name__).warning("Could not load café background %s", path, exc_info=True)
+    if path != bundled:
+        try:
+            return pygame.image.load(str(bundled)).convert(), True
+        except (OSError, pygame.error):
+            logging.getLogger(__name__).warning("Could not load bundled background %s", bundled, exc_info=True)
+    fallback = pygame.Surface((1, 1))
+    fallback.fill(fallback_color)
+    return fallback, True
 
 
 WINDOW_PRESETS = ((640, 360), (800, 450), (960, 540), (1280, 720), (1600, 900), (1920, 1080))
@@ -77,11 +93,16 @@ class Application:
             self.update_window_mode(default_size, False)
         pygame.display.set_caption(settings.title)
         install_cursor()
-        image = pygame.image.load(str(settings.background)).convert()
+        image, menu_fallback = load_background(settings.background, "interface-background.png", theme.palette.panel)
         self.menu = Menu(settings.title, image, fit_background, theme)
         game_background = image
+        game_fallback = False
         if settings.game_background is not None:
-            game_background = pygame.image.load(str(settings.game_background)).convert()
+            game_background, game_fallback = load_background(
+                settings.game_background, "game-background.png", "#561c29",
+            )
+        if menu_fallback or game_fallback:
+            self.menu.notice = "A background could not load. Using a fallback."
         self.game_screen = GameScreen(game_background, image, fit_background, settings.title, theme)
         self.progress_path = path.with_name("cafe-save.json")
         self.progress = None
@@ -161,7 +182,7 @@ class Application:
         if not mode_changed and (updated.fullscreen or not (size_changed or reset)):
             if updated.fullscreen and (size_changed or reset):
                 self.windowed_size = updated.window_size
-            if updated != current:
+            if updated != current or not self.settings.preferences_saved:
                 self.commit(updated)
             return
 

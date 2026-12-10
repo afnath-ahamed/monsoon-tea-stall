@@ -1,4 +1,5 @@
 from contextlib import ExitStack
+from dataclasses import replace
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,6 +13,7 @@ from game.config import load_settings, load_theme
 from game.economy import CERAMIC_CUP, COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SIGN, MOKA_POT, PAPER_LANTERN
 from game.menu import Action, Screen
 from game.progress import load_progress
+from game.preferences import Preferences, load_preferences
 
 
 class CafeProgressTests(unittest.TestCase):
@@ -26,6 +28,40 @@ class CafeProgressTests(unittest.TestCase):
 
     def launch(self):
         return Application(load_settings(), load_theme(), self.prefs, self.hook)
+
+    def test_missing_configured_backgrounds_keep_the_cafe_playable(self):
+        settings = load_settings()
+        theme = load_theme()
+        missing = self.prefs.with_name("missing.png")
+        corrupt = self.prefs.with_name("corrupt.png")
+        corrupt.write_bytes(b"not an image")
+        with self.assertLogs("game.app", level="WARNING"):
+            app = Application(replace(settings, background=missing, game_background=corrupt),
+                              theme, self.prefs, self.hook)
+        self.assertIn("fallback", app.menu.notice)
+        self.assertEqual(app.menu.image.get_size(), pygame.image.load(settings.background).get_size())
+        self.assertEqual(app.game_screen.background.get_size(),
+                         pygame.image.load(settings.game_background).get_size())
+        app.draw_frame((1280, 720))
+        self.click_menu(app, Action.START, 0)
+        self.assertEqual(app.menu.screen, Screen.GAME)
+        self.assertEqual(app.draw_frame((480, 720)).get_size(), (480, 720))
+
+    def test_repeating_restore_defaults_retries_a_failed_save(self):
+        app = self.launch()
+        app.open_settings()
+        app.settings.select_category("Audio")
+        app.commit(replace(app.preferences, master_volume=35))
+        with patch("game.preferences.write_json", side_effect=PermissionError), self.assertLogs(
+            "game.preferences", level="WARNING"
+        ):
+            app.apply(app.settings.activate("reset", app.preferences), 100)
+        self.assertEqual(app.preferences.master_volume, Preferences().master_volume)
+        self.assertFalse(app.settings.preferences_saved)
+        self.assertEqual(load_preferences(self.prefs, app.defaults).master_volume, 35)
+        app.apply(app.settings.activate("reset", app.preferences), 200)
+        self.assertTrue(app.settings.preferences_saved)
+        self.assertEqual(load_preferences(self.prefs, app.defaults).master_volume, Preferences().master_volume)
 
     def click_menu(self, app, action, now):
         size = pygame.display.get_surface().get_size()
