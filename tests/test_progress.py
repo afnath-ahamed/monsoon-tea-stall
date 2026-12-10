@@ -393,11 +393,38 @@ class CafeProgressTests(unittest.TestCase):
                     self.assertNotEqual(preview.layer.get_at(sample), pygame.Color(expected))
         self.assertEqual(game.economy.balance, 150)
 
+    def test_resume_click_cannot_buy_upgrade_before_the_cafe_redraws(self):
+        app = self.launch()
+        app.new_game(0)
+        size = (1280, 720)
+        game = app.game_screen
+        game.economy.balance = 150
+        app.draw_frame(size)
+        app.pause_game(100)
+        app.draw_frame(size)
+        area, buttons = app.menu.layout(size, False)
+        resume = next(rect.move(area.topleft) for _, action, rect in buttons if action is Action.RESUME)
+        repair = game.scale_area(game.preview.upgrade_row(0), game.content_area)
+        overlap = resume.clip(repair)
+        self.assertTrue(overlap.width and overlap.height)
+        click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=overlap.center)
+
+        app.handle(click, size, 500)
+        self.assertEqual(app.menu.screen, Screen.GAME)
+        app.handle(click, size, 500)
+        self.assertEqual(game.economy.balance, 150)
+        self.assertNotIn(COUNTER_REPAIR, game.economy.purchased)
+        app.draw_frame(size)
+        app.handle(click, size, 510)
+        self.assertEqual(game.economy.balance, 0)
+        self.assertEqual(game.economy.purchased[COUNTER_REPAIR], 1)
+
     def test_pause_settings_resume_and_save_retry(self):
         app = self.launch()
         size = pygame.display.get_surface().get_size()
         self.click_menu(app, Action.START, 0)
         economy = app.game_screen.economy
+        app.draw_frame(size)
         position = app.pause_button_rect(size).center
         app.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=position), size, 1000)
         self.assertEqual(app.menu.screen, Screen.PAUSED)
