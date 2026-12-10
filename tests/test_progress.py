@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pygame
 
+from game import app as app_module
 from game.app import Application
 from game.config import load_settings, load_theme
 from game.economy import CERAMIC_CUP, COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SIGN, MOKA_POT, PAPER_LANTERN
@@ -28,6 +29,42 @@ class CafeProgressTests(unittest.TestCase):
 
     def launch(self):
         return Application(load_settings(), load_theme(), self.prefs, self.hook)
+
+    def test_malformed_settings_report_a_launch_error(self):
+        path = self.prefs.with_name("settings.toml")
+        path.write_text("[game", encoding="utf-8")
+        with (
+            patch.object(app_module, "load_settings", side_effect=lambda: load_settings(path)),
+            patch.object(app_module, "show_launch_error") as notice,
+            patch.object(app_module, "Application") as application,
+        ):
+            app_module.main()
+        application.assert_not_called()
+        self.assertIn("settings.toml", notice.call_args.args[1])
+
+    def test_missing_stool_artwork_uses_a_visible_placeholder(self):
+        load_image = pygame.image.load
+
+        def load_without_stool(path):
+            if Path(path).name == "cafe-garden-stool.png":
+                raise FileNotFoundError(path)
+            return load_image(path)
+
+        with (
+            patch.object(pygame.image, "load", side_effect=load_without_stool),
+            self.assertLogs("game.cafe_preview", level="WARNING"),
+        ):
+            app = self.launch()
+        self.click_menu(app, Action.START, 0)
+        game = app.game_screen
+        game.economy.balance = GARDEN_STOOL.cost
+        before = app.draw_frame((1280, 720))
+        preview = game.preview
+        sample = preview.garden_stool_rects[0].center
+        old_pixel = preview.scene.get_at(sample)
+        self.assertTrue(game.economy.buy(GARDEN_STOOL, 0))
+        self.assertIs(app.draw_frame((1280, 720)), before)
+        self.assertNotEqual(preview.scene.get_at(sample), old_pixel)
 
     def test_missing_configured_backgrounds_keep_the_cafe_playable(self):
         settings = load_settings()

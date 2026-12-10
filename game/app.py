@@ -447,7 +447,16 @@ class Application:
 
 
 def main():
-    settings = load_settings()
+    try:
+        settings = load_settings()
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        show_launch_error("Lantern Leaf Café", f"Could not read settings.toml.\n{error}")
+        return
+    try:
+        theme = load_theme()
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        show_launch_error(settings.title, f"Could not read theme.toml.\n{error}")
+        return
     path = preferences_path(settings.game_id)
     with ExitStack() as stack:
         try:
@@ -462,7 +471,7 @@ def main():
         pygame.display.init()
         pygame.font.init()
         with ExitStack() as resize_hook:
-            application = Application(settings, load_theme(), path, resize_hook)
+            application = Application(settings, theme, path, resize_hook)
             application.run()
 
 
