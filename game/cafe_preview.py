@@ -18,6 +18,7 @@ from .economy import (
     TIP_FLIGHT,
 )
 from .falling_leaves import FallingLeaves
+from .fonts import resolve_font
 
 
 TITLE_FONT = PROJECT_ROOT / "assets" / "Fredoka-Bold.ttf"
@@ -231,7 +232,8 @@ class CafePreview:
         self.fonts = {}
         self.layer = None
         self.layer_key = None
-        self.earnings_font = pygame.font.Font(str(TITLE_FONT), 30)
+        self.title_font = resolve_font(TITLE_FONT)
+        self.earnings_font = pygame.font.Font(self.title_font, 30)
         self.tip_coin = load_scene_artwork("cafe-tip-coin.png", 38)
         self.lantern = load_upgrade_artwork("cafe-paper-lantern.png", 35, 75, "Lamp")
         self.lantern_rect = self.lantern.get_rect(midtop=(self.stall_rect.left + 5, self.stall_rect.top + 78))
@@ -354,10 +356,10 @@ class CafePreview:
             return bounds
 
         first_line, _, last_word = self.title.rpartition(" ")
-        title = text(first_line or last_word, 67, pygame.Rect(37, 22, 355, 66), TITLE_COLOR, font_path=TITLE_FONT)
+        title = text(first_line or last_word, 67, pygame.Rect(37, 22, 355, 66), TITLE_COLOR, font_path=self.title_font)
         if first_line:
             text(last_word, 67, pygame.Rect(title.left, 75, title.width, 66), TITLE_COLOR,
-                 anchor="midright", font_path=TITLE_FONT)
+                 anchor="midright", font_path=self.title_font)
         layer.blit(self.sign, self.sign.get_rect(midleft=(title.right + 15, 77)))
 
         upgrades = economy.visible_upgrades()

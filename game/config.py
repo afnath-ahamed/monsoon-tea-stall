@@ -18,6 +18,18 @@ class Settings:
     frame_rate: int
     game_background: Path | None = None
 
+    def __post_init__(self):
+        if type(self.frame_rate) is not int or not 0 < self.frame_rate <= 2_147_483_647:
+            raise ValueError("display.frame_rate must be a positive 32-bit integer")
+        if any(type(dimension) is not int or dimension <= 0 for dimension in self.size):
+            raise ValueError("game.width and game.height must be positive integers")
+        if type(self.fullscreen) is not bool:
+            raise ValueError("display.fullscreen must be true or false")
+        if not isinstance(self.game_id, str) or not self.game_id.strip():
+            raise ValueError("game.id must be a nonempty string")
+        if not isinstance(self.title, str) or not self.title.strip():
+            raise ValueError("game.title must be a nonempty string")
+
 
 @dataclass(frozen=True)
 class Palette:
@@ -37,6 +49,10 @@ class Typography:
     font_file: Path | None
     heading_size: int
     button_size: int
+
+    def __post_init__(self):
+        if any(type(size) is not int or size <= 0 for size in (self.heading_size, self.button_size)):
+            raise ValueError("Typography font sizes must be positive integers")
 
 
 @dataclass(frozen=True)
@@ -92,6 +108,8 @@ def load_settings(path: Path = PROJECT_ROOT / "settings.toml") -> Settings:
         data = tomllib.load(file)
     game = data["game"]
     display = data.get("display", {})
+    if not isinstance(game, dict) or not isinstance(display, dict):
+        raise ValueError("game and display must be TOML tables")
     game_background = game.get("game_background")
     return Settings(
         game_id=game["id"],
@@ -109,6 +127,8 @@ def load_theme(path: Path = PROJECT_ROOT / "theme.toml") -> Theme:
         theme = tomllib.load(file)
     typography = theme["typography"]
     screen = theme.get("settings_screen", {})
+    if not isinstance(typography, dict) or not isinstance(screen, dict):
+        raise ValueError("typography and settings_screen must be TOML tables")
     font_file = typography.get("font_file")
     return Theme(
         palette=Palette(**theme["palette"]),

@@ -11,6 +11,7 @@ from .audio import CafeAudio
 from .config import PROJECT_ROOT, load_settings, load_theme
 from .cursor import install_cursor
 from .economy import CafeEconomy
+from .fonts import resolve_font
 from .game_screen import GameScreen, panel_geometry
 from .menu import Action, Menu, Screen
 from .preferences import Preferences, load_preferences, preferences_path, save_preferences
@@ -93,6 +94,10 @@ class Application:
             self.update_window_mode(default_size, False)
         pygame.display.set_caption(settings.title)
         install_cursor()
+        font_path = resolve_font(theme.typography.font_file)
+        font_fallback = theme.typography.font_file is not None and font_path is None
+        if font_fallback:
+            theme = replace(theme, typography=replace(theme.typography, font_file=None))
         image, menu_fallback = load_background(settings.background, "interface-background.png", theme.palette.panel)
         self.menu = Menu(settings.title, image, fit_background, theme)
         game_background = image
@@ -103,6 +108,8 @@ class Application:
             )
         if menu_fallback or game_fallback:
             self.menu.notice = "A background could not load. Using a fallback."
+        elif font_fallback:
+            self.menu.notice = "The custom font could not load. Using the default font."
         self.game_screen = GameScreen(game_background, image, fit_background, settings.title, theme)
         self.progress_path = path.with_name("cafe-save.json")
         self.progress = None
