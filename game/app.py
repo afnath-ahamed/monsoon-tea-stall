@@ -5,6 +5,7 @@ from math import ceil
 
 import pygame
 from pygame._sdl2 import Window
+from pygame._sdl2.video import messagebox
 
 from .audio import CafeAudio
 from .config import load_settings, load_theme
@@ -14,6 +15,7 @@ from .game_screen import GameScreen, panel_geometry
 from .menu import Action, Menu, Screen
 from .preferences import Preferences, load_preferences, preferences_path, save_preferences
 from .progress import Progress, load_progress
+from .session_lock import ProfileInUse, lock_profile
 from .settings_screen import Command, SettingsScreen
 
 
@@ -418,11 +420,26 @@ class Application:
 
 def main():
     settings = load_settings()
-    pygame.display.init()
-    pygame.font.init()
-    try:
+    path = preferences_path(settings.game_id)
+    with ExitStack() as stack:
+        try:
+            stack.enter_context(lock_profile(path))
+        except ProfileInUse:
+            show_launch_error(settings.title, "The café is already open. Close the other window before starting again.")
+            return
+        except OSError as error:
+            show_launch_error(settings.title, f"Could not lock your café profile.\n{error}")
+            return
+        stack.callback(pygame.quit)
+        pygame.display.init()
+        pygame.font.init()
         with ExitStack() as resize_hook:
-            application = Application(settings, load_theme(), preferences_path(settings.game_id), resize_hook)
+            application = Application(settings, load_theme(), path, resize_hook)
             application.run()
-    finally:
-        pygame.quit()
+
+
+def show_launch_error(title, message):
+    try:
+        messagebox(title, message, warn=True, buttons=("OK",), return_button=0, escape_button=0)
+    except pygame.error:
+        logging.getLogger(__name__).warning("%s: %s", title, message)
