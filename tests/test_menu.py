@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -101,6 +102,32 @@ class MenuTests(unittest.TestCase):
                     click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=screen_rect.center, button=1)
                     self.assertIs(self.menu.handle(click, size, False), action)
                 self.assertEqual(self.menu.draw(size, False).get_size(), size)
+
+    def test_compact_dialogs_draw_save_warnings_below_buttons(self):
+        theme = self.menu.theme
+        layout = theme.layout
+        height = layout.button_top + 3 * layout.button_height + 2 * layout.button_gap
+        self.menu.theme = replace(theme, layout=replace(layout, title_height=height, button_width=layout.panel_width))
+        self.menu.use_preferences(Preferences(text_scale=130))
+        for screen in (Screen.PAUSED, Screen.CONFIRM_NEW_GAME):
+            with self.subTest(screen=screen):
+                self.menu.show(screen)
+                self.menu.notice = "Save failed. Closing again retries the save, then exits."
+                size = (1280, 720)
+                area, buttons = self.menu.layout(size, False)
+                footer_top = area.y + buttons[-1][2].bottom
+                footer = pygame.Rect(area.x, footer_top, area.width, area.bottom - footer_top)
+                with_warning = self.menu.draw(size, False).subsurface(footer).copy()
+                draw_text = self.menu.draw_scaled_text
+
+                def draw_without_warning(surface, text, *args):
+                    if text not in (self.menu.notice, "New Game will erase your saved café progress."):
+                        draw_text(surface, text, *args)
+
+                with patch.object(self.menu, "draw_scaled_text", side_effect=draw_without_warning):
+                    without_warning = self.menu.draw(size, False).subsurface(footer)
+                self.assertNotEqual(pygame.image.tobytes(with_warning, "RGB"),
+                                    pygame.image.tobytes(without_warning, "RGB"))
 
     def test_invalid_theme_values_report_the_field_on_startup(self):
         original = (PROJECT_ROOT / "theme.toml").read_text(encoding="utf-8")

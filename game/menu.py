@@ -80,9 +80,13 @@ class Menu:
         style = self.theme.layout
         entries = self.buttons(fullscreen)
         logical_height = style.settings_height if self.screen is Screen.SETTINGS else style.title_height
-        if self.screen is Screen.TITLE and self.has_progress:
-            last_button_bottom = style.button_top + len(entries) * style.button_height + (len(entries) - 1) * style.button_gap
-            footer_space = max(32, style.panel_border_width + style.button_gap)
+        top = style.button_top
+        if self.screen is Screen.CONFIRM_NEW_GAME:
+            # Keep Replace Save below the New Game button position.
+            top += style.button_height + style.button_gap
+        if self.screen is not Screen.GAME:
+            last_button_bottom = top + len(entries) * style.button_height + (len(entries) - 1) * style.button_gap
+            footer_space = 42 + style.panel_border_width
             logical_height = max(logical_height, last_button_bottom + footer_space)
         available = min(
             size[0] / (style.panel_width + 2 * style.horizontal_margin),
@@ -100,12 +104,8 @@ class Menu:
         scale_x = area.width / style.panel_width
         scale_y = area.height / logical_height
         buttons = []
-        top = style.button_top
         if self.screen is Screen.GAME:
             top = logical_height - style.game_button_bottom - style.button_height
-        elif self.screen is Screen.CONFIRM_NEW_GAME:
-            # The New Game position must never carry over to Replace Save.
-            top += style.button_height + style.button_gap
         left = (style.panel_width - style.button_width) // 2
         for index, (label, action) in enumerate(entries):
             y = top + index * (style.button_height + style.button_gap)
@@ -169,9 +169,11 @@ class Menu:
             if self.screen is Screen.CONFIRM_NEW_GAME:
                 notice = "New Game will erase your saved café progress."
             if notice:
+                notice_scale = min(0.76, 32 / self.button_font.get_height()) * scale
                 self.draw_scaled_text(
                     panel, notice, self.button_font, palette.heading_text,
-                    (area.width // 2, area.height - round(21 * scale)), area.width * 0.86, scale * 0.76,
+                    (area.width // 2, area.height - round((21 + style.panel_border_width) * scale)),
+                    area.width * 0.86, notice_scale,
                 )
 
         for index, (label, _, rect) in enumerate(buttons):
