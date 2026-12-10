@@ -78,12 +78,17 @@ class Menu:
 
     def layout(self, size, fullscreen):
         style = self.theme.layout
+        entries = self.buttons(fullscreen)
+        logical_height = style.settings_height if self.screen is Screen.SETTINGS else style.title_height
+        if self.screen is Screen.TITLE and self.has_progress:
+            last_button_bottom = style.button_top + len(entries) * style.button_height + (len(entries) - 1) * style.button_gap
+            footer_space = max(32, style.panel_border_width + style.button_gap)
+            logical_height = max(logical_height, last_button_bottom + footer_space)
         available = min(
             size[0] / (style.panel_width + 2 * style.horizontal_margin),
-            size[1] / (max(style.title_height, style.settings_height) + 2 * style.vertical_margin),
+            size[1] / (max(logical_height, style.title_height, style.settings_height) + 2 * style.vertical_margin),
         )
         scale = fit_ui_scale(available, style.max_scale, self.preferences.ui_scale)
-        logical_height = style.settings_height if self.screen is Screen.SETTINGS else style.title_height
         area = pygame.Rect(0, 0, max(1, round(style.panel_width * scale)),
                            max(1, round(logical_height * scale)))
         if self.screen is Screen.GAME:
@@ -99,7 +104,7 @@ class Menu:
         if self.screen is Screen.GAME:
             top = logical_height - style.game_button_bottom - style.button_height
         left = (style.panel_width - style.button_width) // 2
-        for index, (label, action) in enumerate(self.buttons(fullscreen)):
+        for index, (label, action) in enumerate(entries):
             y = top + index * (style.button_height + style.button_gap)
             x1 = round(left * scale_x)
             x2 = round((left + style.button_width) * scale_x)
