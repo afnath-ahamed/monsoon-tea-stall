@@ -85,6 +85,7 @@ class Application:
         self.paused_at = None
         self.paused_duration = 0
         self.game_pointer = None
+        self.game_frame_drawn = False
         self.window = None
         try:
             self.update_window_mode(self.windowed_size, self.preferences.fullscreen)
@@ -235,6 +236,7 @@ class Application:
                     self.menu.button_font, "#fff5e9", (size[0] // 2, max(1, size[1] // 20)),
                     size[0] * 0.9, 0.8,
                 )
+            self.game_frame_drawn = True
             return frame
         if self.menu.screen is Screen.PAUSED:
             frame = self.game_screen.draw(size, self.preferences.text_scale).copy()
@@ -298,12 +300,14 @@ class Application:
         self.paused_duration += now - self.paused_at
         self.paused_at = None
         self.game_pointer = pygame.mouse.get_pos()
+        self.game_frame_drawn = False
         self.menu.show(Screen.GAME)
 
     def enter_game(self, now, economy):
         self.paused_at = None
         self.paused_duration = 0
         self.game_pointer = pygame.mouse.get_pos()
+        self.game_frame_drawn = False
         self.game_screen.start(now, economy)
         self.menu.show(Screen.GAME)
 
@@ -362,6 +366,8 @@ class Application:
                 self.audio.play_effect("menu")
                 self.pause_game(now)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if not self.game_frame_drawn:
+                    return True
                 if self.pause_button_rect(size).collidepoint(event.pos):
                     self.audio.play_effect("menu")
                     self.pause_game(now)
