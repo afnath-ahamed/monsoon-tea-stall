@@ -103,6 +103,9 @@ class Menu:
         top = style.button_top
         if self.screen is Screen.GAME:
             top = logical_height - style.game_button_bottom - style.button_height
+        elif self.screen is Screen.CONFIRM_NEW_GAME:
+            # The New Game position must never carry over to Replace Save.
+            top += style.button_height + style.button_gap
         left = (style.panel_width - style.button_width) // 2
         for index, (label, action) in enumerate(entries):
             y = top + index * (style.button_height + style.button_gap)
