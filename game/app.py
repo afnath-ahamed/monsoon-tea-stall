@@ -87,6 +87,7 @@ class Application:
         self.paused_duration = 0
         self.game_pointer = None
         self.game_frame_drawn = False
+        self.pause_drawn = False
         self.confirmation_drawn = False
         self.window = None
         try:
@@ -246,7 +247,9 @@ class Application:
             shade = pygame.Surface(size)
             shade.set_alpha(145)
             frame.blit(shade, (0, 0))
-            return self.menu.draw(size, self.preferences.fullscreen, frame)
+            frame = self.menu.draw(size, self.preferences.fullscreen, frame)
+            self.pause_drawn = True
+            return frame
         if self.menu.screen is not Screen.SETTINGS:
             frame = self.menu.draw(size, self.preferences.fullscreen)
             if self.menu.screen is Screen.CONFIRM_NEW_GAME:
@@ -294,6 +297,7 @@ class Application:
         return (now if self.paused_at is None else self.paused_at) - self.paused_duration
 
     def pause_game(self, now):
+        self.pause_drawn = False
         # The cached gameplay frame includes the Pause button.
         self.game_screen.frame_key = None
         self.paused_at = now
@@ -322,6 +326,7 @@ class Application:
 
     def open_settings(self):
         self.settings_origin = self.menu.screen
+        self.pause_drawn = False
         self.settings.open()
         self.menu.show(Screen.SETTINGS)
 
@@ -408,6 +413,8 @@ class Application:
             return True
 
         if self.menu.screen is Screen.CONFIRM_NEW_GAME and not self.confirmation_drawn:
+            return True
+        if self.menu.screen is Screen.PAUSED and not self.pause_drawn:
             return True
         action = self.menu.handle(event, size, self.preferences.fullscreen)
         if action is not None:
