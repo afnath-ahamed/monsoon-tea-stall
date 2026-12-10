@@ -42,6 +42,42 @@ class CafeProgressTests(unittest.TestCase):
         application.assert_not_called()
         self.assertIn("settings.toml", notice.call_args.args[1])
 
+    def test_invalid_frame_rate_reports_a_launch_error(self):
+        path = self.prefs.with_name("settings.toml")
+        for expression in ('"fast"', "0", "true"):
+            with self.subTest(expression=expression):
+                path.write_text(
+                    '[game]\nid = "cafe"\ntitle = "Café"\nwidth = 1280\nheight = 720\n'
+                    f'background = "background.png"\n[display]\nframe_rate = {expression}\n',
+                    encoding="utf-8",
+                )
+                with (
+                    patch.object(app_module, "load_settings", side_effect=lambda: load_settings(path)),
+                    patch.object(app_module, "show_launch_error") as notice,
+                    patch.object(app_module, "Application") as application,
+                ):
+                    app_module.main()
+                application.assert_not_called()
+                self.assertIn("display.frame_rate", notice.call_args.args[1])
+
+    def test_unavailable_fonts_fall_back_across_title_settings_and_game(self):
+        theme = load_theme()
+        missing = self.prefs.with_name("missing.ttf")
+        corrupt = self.prefs.with_name("corrupt.ttf")
+        corrupt.write_bytes(b"not a font")
+        theme = replace(theme, typography=replace(theme.typography, font_file=corrupt))
+        with patch("game.cafe_preview.TITLE_FONT", missing), self.assertLogs("game.fonts", level="WARNING"):
+            app = Application(load_settings(), theme, self.prefs, self.hook)
+        self.assertIn("default font", app.menu.notice)
+        self.assertIsNone(app.menu.theme.typography.font_file)
+        self.assertIsNone(app.game_screen.preview.title_font)
+        size = (1280, 720)
+        app.draw_frame(size)
+        app.open_settings()
+        app.draw_frame(size)
+        app.new_game(100)
+        self.assertEqual(app.draw_frame(size).get_size(), size)
+
     def test_missing_stool_artwork_uses_a_visible_placeholder(self):
         load_image = pygame.image.load
 
