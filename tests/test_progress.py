@@ -153,7 +153,7 @@ class CafeProgressTests(unittest.TestCase):
         self.assertEqual(app.menu.image.get_size(), pygame.image.load(settings.background).get_size())
         self.assertEqual(app.game_screen.background.get_size(),
                          pygame.image.load(settings.game_background).get_size())
-        app.draw_frame((1280, 720))
+        app.draw_frame(pygame.display.get_surface().get_size())
         self.click_menu(app, Action.START, 0)
         self.assertEqual(app.menu.screen, Screen.GAME)
         self.assertEqual(app.draw_frame((480, 720)).get_size(), (480, 720))
@@ -198,13 +198,14 @@ class CafeProgressTests(unittest.TestCase):
         original = first.progress_path.read_bytes()
 
         second = self.launch()
+        size = pygame.display.get_surface().get_size()
         self.click_menu(second, Action.START, 15_000)
         self.assertEqual(second.menu.screen, Screen.CONFIRM_NEW_GAME)
         self.assertEqual(second.menu.focus, 0)
-        second.draw_frame((1280, 720))
+        second.draw_frame(size)
         self.click_menu(second, Action.BACK, 15_100)
         self.assertEqual(second.progress_path.read_bytes(), original)
-        second.draw_frame((1280, 720))
+        second.draw_frame(size)
         self.click_menu(second, Action.CONTINUE, 16_000)
         restored = second.game_screen.economy
         self.assertEqual(restored.balance, economy.balance)
@@ -216,26 +217,26 @@ class CafeProgressTests(unittest.TestCase):
         self.assertEqual(restored.pending_tip_value, 40)
         self.assertEqual(restored.next_sale, 17_000)
         self.assertIsNotNone(restored.tip_started)
-        second.draw_frame((1280, 720))
+        second.draw_frame(size)
         scene_area = second.game_screen.scene_area
         preview = second.game_screen.preview
         coin = preview.tip_rect(1000).center
         point = (scene_area.x + round(coin[0] * scene_area.w / preview.scene_area.w),
                  scene_area.y + round(coin[1] * scene_area.h / preview.scene_area.h))
         click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=point)
-        second.handle(click, (1280, 720), 16_001)
-        second.handle(click, (1280, 720), 16_002)
+        second.handle(click, size, 16_001)
+        second.handle(click, size, 16_002)
         saved = load_progress(second.progress_path)
         self.assertFalse(saved.pending_tip)
         self.assertEqual(saved.balance, economy.balance + 40)
 
         escape = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)
-        second.handle(escape, (1280, 720), 16_100)
-        second.draw_frame((1280, 720))
+        second.handle(escape, size, 16_100)
+        second.draw_frame(size)
         self.click_menu(second, Action.SAVE_AND_TITLE, 16_100)
-        second.draw_frame((1280, 720))
+        second.draw_frame(size)
         self.click_menu(second, Action.START, 16_100)
-        second.draw_frame((1280, 720))
+        second.draw_frame(size)
         self.click_menu(second, Action.REPLACE_SAVE, 16_100)
         self.assertEqual(second.menu.screen, Screen.GAME)
         fresh = load_progress(second.progress_path)
@@ -288,7 +289,7 @@ class CafeProgressTests(unittest.TestCase):
         app.game_screen.economy.balance = 280
         app.pause_game(100)
         event = pygame.event.Event(pygame.QUIT)
-        size = (1280, 720)
+        size = pygame.display.get_surface().get_size()
         with patch("game.progress.write_json", side_effect=PermissionError), self.assertLogs("game.app"):
             self.assertTrue(app.handle(event, size, 200))
             app.draw_frame(size)
@@ -322,7 +323,7 @@ class CafeProgressTests(unittest.TestCase):
         self.assertIn("Could not load", app.menu.notice)
         self.click_menu(app, Action.START, 100)
         self.assertEqual(app.menu.screen, Screen.CONFIRM_NEW_GAME)
-        app.draw_frame((1280, 720))
+        app.draw_frame(pygame.display.get_surface().get_size())
         with patch("game.progress.write_json", side_effect=PermissionError), self.assertLogs("game.app"):
             self.click_menu(app, Action.REPLACE_SAVE, 100)
         self.assertEqual(app.menu.screen, Screen.TITLE)
@@ -462,6 +463,27 @@ class CafeProgressTests(unittest.TestCase):
         click(1)
         self.assertEqual(game.economy.purchased[CERAMIC_CUP], 1)
         self.assertEqual(game.economy.balance, 50)
+
+    def test_resize_clicks_wait_for_the_new_upgrade_layout(self):
+        app = self.launch()
+        app.new_game(0)
+        game = app.game_screen
+        game.economy.balance = 1000
+        old_size, new_size = (1280, 720), (1280, 570)
+        point = (452, 288)
+        click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=point)
+        app.draw_frame(old_size)
+        old_row = game.upgrade_at(point, game.content_area, game.drawn_upgrades)
+        self.assertIs(game.drawn_upgrades[old_row][1], COUNTER_REPAIR)
+
+        app.handle(click, new_size, 100)
+        self.assertEqual(game.economy.purchased, {})
+        self.assertEqual(game.economy.balance, 1000)
+
+        app.draw_frame(new_size)
+        app.handle(click, new_size, 110)
+        self.assertEqual(game.economy.purchased, {MAPLEWOOD_SIGN: 1})
+        self.assertEqual(game.economy.balance, 500)
 
     def test_tip_clicks_match_the_drawn_coin_and_only_pay_once(self):
         app = self.launch()
