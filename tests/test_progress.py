@@ -250,22 +250,37 @@ class CafeProgressTests(unittest.TestCase):
         with patch("game.progress.write_json", side_effect=PermissionError), self.assertLogs("game.app"):
             self.assertTrue(app.handle(event, size, 100))
         self.assertEqual(load_progress(app.progress_path).balance, 80)
+        app.draw_frame(size)
         self.assertFalse(app.handle(event, size, 200))
         self.assertEqual(load_progress(app.progress_path).balance, 280)
 
-    def test_second_close_exits_if_retry_also_fails(self):
-        app = self.launch()
-        app.new_game(0)
-        app.game_screen.economy.balance = 280
-        app.pause_game(100)
-        event = pygame.event.Event(pygame.QUIT)
-        size = (1280, 720)
-        with patch("game.progress.write_json", side_effect=PermissionError) as write, self.assertLogs("game.app"):
-            self.assertTrue(app.handle(event, size, 200))
-            self.assertIn("retries the save", app.menu.notice)
-            self.assertFalse(app.handle(event, size, 300))
-        self.assertEqual(write.call_count, 2)
-        self.assertEqual(load_progress(app.progress_path).balance, 80)
+    def test_close_after_failed_retry_requires_a_drawn_warning(self):
+        for origin in (Screen.GAME, Screen.PAUSED, Screen.SETTINGS):
+            with self.subTest(origin=origin):
+                app = self.launch()
+                app.new_game(0)
+                app.game_screen.economy.balance = 280
+                if origin is not Screen.GAME:
+                    app.pause_game(100)
+                if origin is Screen.SETTINGS:
+                    app.open_settings()
+                event = pygame.event.Event(pygame.QUIT)
+                size = (1280, 720)
+                app.draw_frame(size)
+                with (
+                    patch("game.progress.write_json", side_effect=PermissionError) as write,
+                    self.assertLogs("game.app"),
+                ):
+                    self.assertTrue(app.handle(event, size, 200))
+                    self.assertTrue(app.handle(event, size, 200))
+                    self.assertEqual(write.call_count, 1)
+                    if origin is not Screen.GAME:
+                        self.assertIs(app.menu.screen, Screen.PAUSED)
+                        self.assertIn("retries the save", app.menu.notice)
+                    app.draw_frame(size)
+                    self.assertFalse(app.handle(event, size, 300))
+                self.assertEqual(write.call_count, 2)
+                self.assertEqual(load_progress(app.progress_path).balance, 80)
 
     def test_resume_cancels_pending_exit_after_failed_save(self):
         app = self.launch()
@@ -282,6 +297,7 @@ class CafeProgressTests(unittest.TestCase):
             self.assertTrue(app.save_failed)
             self.assertTrue(app.handle(event, size, 230))
         self.assertEqual(load_progress(app.progress_path).balance, 80)
+        app.draw_frame(size)
         self.assertFalse(app.handle(event, size, 240))
         self.assertEqual(load_progress(app.progress_path).balance, 280)
 
