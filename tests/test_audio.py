@@ -43,6 +43,28 @@ class AudioTests(unittest.TestCase):
             audio.update("title")
             self.assertEqual(audio.track_index, 0)
 
+    def test_missing_sound_keeps_other_audio_playing(self):
+        load = pygame.mixer.Sound
+        for missing in ("tip.ogg", "forest.ogg"):
+            with self.subTest(missing=missing), patch.dict("os.environ", {"SDL_AUDIODRIVER": "dummy"}):
+                def load_available(path):
+                    if path.name == missing:
+                        raise FileNotFoundError(path)
+                    return load(path)
+
+                try:
+                    with patch.object(pygame.mixer, "Sound", side_effect=load_available), self.assertLogs("game.audio"):
+                        audio = CafeAudio(Preferences())
+                    audio.update("game")
+                    self.assertTrue(pygame.mixer.music.get_busy())
+                    self.assertEqual(audio.ambience.get_busy(), missing != "forest.ogg")
+                    audio.play_effect("tip")
+                    self.assertEqual("tip" in audio.effects, missing != "tip.ogg")
+                    audio.play_effect("menu")
+                    self.assertGreater(audio.effects["menu"].get_num_channels(), 0)
+                finally:
+                    pygame.mixer.quit()
+
     def test_unavailable_audio_allows_silent_operation(self):
         with patch.object(pygame.mixer, "init", side_effect=pygame.error("No device")):
             audio = CafeAudio(Preferences())

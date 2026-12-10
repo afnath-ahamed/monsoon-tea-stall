@@ -11,6 +11,15 @@ AUDIO_DIR = PROJECT_ROOT / "assets" / "audio"
 PLAYLIST = ("maple-morning.ogg", "lantern-evening.ogg")
 
 
+def load_sound(name):
+    path = AUDIO_DIR / f"{name}.ogg"
+    try:
+        return pygame.mixer.Sound(path)
+    except (OSError, pygame.error):
+        logging.getLogger(__name__).warning("Could not load café sound %s", path, exc_info=True)
+        return None
+
+
 class CafeAudio:
     def __init__(self, preferences):
         self.available = False
@@ -19,16 +28,17 @@ class CafeAudio:
         self.scene = "title"
         try:
             pygame.mixer.init()
-            self.forest = pygame.mixer.Sound(AUDIO_DIR / "forest.ogg")
-            self.effects = {
-                name: pygame.mixer.Sound(AUDIO_DIR / f"{name}.ogg")
-                for name in ("menu", "purchase", "tip")
-            }
             pygame.mixer.set_reserved(1)
             self.ambience = pygame.mixer.Channel(0)
         except (OSError, pygame.error):
             logging.getLogger(__name__).info("Café audio is unavailable", exc_info=True)
             return
+        self.forest = load_sound("forest")
+        self.effects = {}
+        for name in ("menu", "purchase", "tip"):
+            sound = load_sound(name)
+            if sound is not None:
+                self.effects[name] = sound
         self.available = True
         self.music_available = True
         self.set_volumes(preferences)
@@ -50,7 +60,7 @@ class CafeAudio:
             self.ambience.set_volume(self.ambience_volume * gain)
 
     def play_effect(self, name):
-        if self.available:
+        if self.available and name in self.effects:
             self.effects[name].play()
 
     def update(self, scene):
@@ -61,6 +71,8 @@ class CafeAudio:
         if scene == self.scene:
             return
         previous, self.scene = self.scene, scene
+        if self.forest is None:
+            return
         if scene == "title":
             self.ambience.fadeout(350)
         else:
