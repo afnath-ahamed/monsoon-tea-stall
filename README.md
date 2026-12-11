@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12">
-  <img src="https://img.shields.io/badge/Pygame-2.6.1-2d6a4f" alt="Pygame 2.6.1">
+  <a href="https://docs.python.org/3.12/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 documentation"></a>
+  <a href="https://pypi.org/project/pygame/2.6.1/"><img src="https://img.shields.io/badge/Pygame-2.6.1-2d6a4f" alt="Pygame 2.6.1 on PyPI"></a>
 </p>
 
 ## Play
