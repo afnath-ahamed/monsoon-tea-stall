@@ -566,6 +566,28 @@ class CafeProgressTests(unittest.TestCase):
                     self.assertNotEqual(preview.layer.get_at(sample), pygame.Color(expected))
         self.assertEqual(game.economy.balance, 150)
 
+    def test_pause_menu_reuses_scene_until_resize_or_resume(self):
+        app = self.launch()
+        app.new_game(0)
+        app.pause_game(100)
+        size = (1280, 720)
+        game = app.game_screen
+        with patch.object(game, "draw", wraps=game.draw) as draw:
+            original = app.draw_frame(size)
+            pixels = pygame.image.tobytes(original, "RGB")
+            app.menu.focus = 1
+            self.assertIs(app.draw_frame(size), original)
+            self.assertNotEqual(pygame.image.tobytes(original, "RGB"), pixels)
+            app.menu.focus = 0
+            app.draw_frame(size)
+            self.assertEqual(pygame.image.tobytes(original, "RGB"), pixels)
+            self.assertEqual(draw.call_count, 1)
+            self.assertEqual(app.draw_frame((960, 540)).get_size(), (960, 540))
+            app.resume_game(150)
+            app.pause_game(200)
+            app.draw_frame((960, 540))
+            self.assertEqual(draw.call_count, 3)
+
     def test_resume_click_cannot_buy_upgrade_before_the_cafe_redraws(self):
         app = self.launch()
         app.new_game(0)
