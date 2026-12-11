@@ -28,6 +28,7 @@ class CafeAudio:
         self.effects = {}
         self.track_index = -1
         self.scene = "title"
+        self.ambience_ducked = False
         try:
             pygame.mixer.init()
             pygame.mixer.set_reserved(1)
@@ -57,7 +58,7 @@ class CafeAudio:
 
     def update_ambience_gain(self):
         if self.forest is not None:
-            gain = 0.35 if self.scene == "paused" else 1.0
+            gain = 0.35 if self.ambience_ducked else 1.0
             # SDL_mixer owns channel volume during fades. Keep player gain on the sound.
             self.forest.set_volume(self.ambience_volume * gain)
 
@@ -78,6 +79,7 @@ class CafeAudio:
         if scene == "title":
             self.ambience.fadeout(350)
             return
+        self.ambience_ducked = scene == "paused"
         self.update_ambience_gain()
         if previous == "title":
             self.ambience.play(self.forest, loops=-1, fade_ms=250)

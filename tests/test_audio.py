@@ -63,6 +63,25 @@ class AudioTests(unittest.TestCase):
             audio.update("game")
             self.assertAlmostEqual(audio.ambience.get_volume() * audio.forest.get_volume(), .4, delta=.01)
 
+    def test_volume_changes_preserve_pause_gain_during_fade_out(self):
+        defaults = Preferences()
+        with patch.dict("os.environ", {"SDL_AUDIODRIVER": "dummy"}):
+            self.addCleanup(pygame.mixer.quit)
+            audio = CafeAudio(defaults)
+            audio.update("game")
+            audio.update("paused")
+            paused_gain = audio.forest.get_volume()
+            audio.update("title")
+            audio.set_volumes(replace(defaults, music_volume=60))
+            self.assertEqual(audio.forest.get_volume(), paused_gain)
+            audio.set_volumes(replace(defaults, master_volume=40))
+            self.assertAlmostEqual(audio.forest.get_volume(), .07, delta=.01)
+            audio.set_volumes(replace(defaults, ambience_volume=0))
+            self.assertEqual(audio.forest.get_volume(), 0)
+            audio.set_volumes(defaults)
+            audio.update("game")
+            self.assertAlmostEqual(audio.forest.get_volume(), .4, delta=.01)
+
     def test_missing_sound_keeps_other_audio_playing(self):
         load = pygame.mixer.Sound
         for missing in ("tip.ogg", "forest.ogg"):
