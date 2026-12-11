@@ -48,7 +48,7 @@ class CafeAudio:
     def set_volumes(self, preferences):
         if not self.available:
             return
-        master = preferences.master_volume / 100
+        master = 0.0 if preferences.mute_all_sound else preferences.master_volume / 100
         self.music_volume = master * preferences.music_volume / 100
         pygame.mixer.music.set_volume(self.music_volume)
         self.ambience_volume = master * preferences.ambience_volume / 100

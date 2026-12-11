@@ -50,7 +50,8 @@ have distinct sounds. The game runs silently if audio output is unavailable.
 - **Display** selects window mode, window size, and frame rate. Fullscreen uses
   the desktop resolution in a borderless window. Confirm a mode change within
   10 seconds or the previous mode returns.
-- **Audio** adjusts Master, Music, Ambience, and Sound Effects volume in
+- **Audio** includes **Mute All Sound**, which silences the game and remembers
+  your volume levels for when you unmute. Adjust Master, Music, Ambience, and Sound Effects volume in
   5% steps. Changes apply immediately and save with your preferences.
 - **Accessibility** adjusts UI scale, text size, and the contrast of focus outlines.
 - **Controls** rebinds menu navigation, value adjustment, Confirm, and Back.

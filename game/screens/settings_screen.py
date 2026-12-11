@@ -77,7 +77,7 @@ class SettingsScreen:
         if self.category == "Audio":
             channels = (self.music_available, self.ambience_available, self.effects_available)
             enabled = (any(channels), *channels)
-            return [
+            return [Option("mute_all_sound", "Mute All Sound", (False, True))] + [
                 Option(name, label, VOLUMES, self.audio_available and available)
                 for name, label, available in zip(AUDIO_FIELDS, ("Master", "Music", "Ambience", "Sound Effects"), enabled)
             ]
@@ -101,6 +101,8 @@ class SettingsScreen:
         left, top = (26, 210) if narrow else (288, 178)
         content = pygame.Rect(left, top, width - left - 38, height - top - 112)
         row_step, row_height = (48, 42) if self.category == "Controls" else (69, 57)
+        if self.category == "Audio":
+            row_step, row_height = 58, 49
         options = self.options(preferences)
         if self.category == "Controls":
             count = self.visible_controls(height, top)
@@ -139,7 +141,7 @@ class SettingsScreen:
             return f"{value[0]} × {value[1]}"
         if option.name == "frame_rate":
             return f"{value} FPS"
-        if option.name == "high_contrast":
+        if option.name in ("high_contrast", "mute_all_sound"):
             return "On" if value else "Off"
         return f"{value}%"
 
@@ -153,7 +155,7 @@ class SettingsScreen:
     def reset(self, preferences):
         fields = {
             "Display": ("fullscreen", "window_size", "frame_rate"),
-            "Audio": AUDIO_FIELDS,
+            "Audio": ("mute_all_sound", *AUDIO_FIELDS),
             "Accessibility": ("ui_scale", "text_scale", "high_contrast"),
             "Controls": ("bindings",),
         }.get(self.category, ())
@@ -183,9 +185,6 @@ class SettingsScreen:
                     index = max(0, min(index, len(option.values) - 1))
                 return replace(preferences, **{name: option.values[index % len(option.values)]})
         return None
-
-    def reset_available(self):
-        return self.category != "Audio" or self.audio_available
 
     @staticmethod
     def dialog_buttons(size):
@@ -304,7 +303,7 @@ class SettingsScreen:
             return None
 
         options = [option.name for option in self.options(preferences) if option.enabled]
-        controls = options + (["reset"] if self.reset_available() else []) + [RETURN_BUTTON]
+        controls = options + ["reset", RETURN_BUTTON]
         if event.type == pygame.KEYDOWN:
             key = event.key
             bindings = preferences.bindings
@@ -463,8 +462,6 @@ class SettingsScreen:
         pygame.draw.line(panel, colors.panel_border,
                          (35, size[1] - 105), (size[0] - 38, size[1] - 105), 2)
         for name, rect in footer.items():
-            if name == "reset" and not self.reset_available():
-                continue
             primary = name == RETURN_BUTTON
             outline = focus if self.focus == name or rect.collidepoint(pointer) else colors.button_border
             box(rect, colors.primary_button if primary else colors.button, outline)

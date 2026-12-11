@@ -31,6 +31,7 @@ class Preferences:
     music_volume: int = 55
     ambience_volume: int = 50
     effects_volume: int = 70
+    mute_all_sound: bool = False
 
 
 def preferences_path(game_id):
@@ -71,6 +72,7 @@ def load_preferences(path, defaults):
         ui_scale=choice("ui_scale", SCALES),
         text_scale=choice("text_scale", SCALES),
         high_contrast=read_bool("high_contrast"),
+        mute_all_sound=read_bool("mute_all_sound"),
         bindings=load_bindings(
             values.get("bindings"), defaults.bindings,
             legacy=values.get("bindings_version", 1) == 1,
