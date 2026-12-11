@@ -11,9 +11,9 @@ import pygame
 from game import app
 from game.config import load_settings, load_theme
 from game.controls import ControlAction, MENU_ACTIONS, assignable
-from game.menu import Action, Menu, Screen
+from game.screens.menu import Action, Menu, Screen
 from game.preferences import Preferences, load_preferences, save_preferences
-from game.settings_screen import Command, SettingsScreen
+from game.screens.settings_screen import Command, SettingsScreen
 
 
 def key(code):
@@ -412,7 +412,7 @@ class SettingsTests(unittest.TestCase):
     def test_controls_scroll_to_keyboard_focus_when_more_actions_are_added(self):
         size = (1280, 720)
         actions = MENU_ACTIONS | {"interact": ControlAction("Interact", pygame.K_e)}
-        with patch("game.settings_screen.MENU_ACTIONS", actions):
+        with patch("game.screens.settings_screen.MENU_ACTIONS", actions):
             self.settings.select_category("Controls")
             self.settings.focus = "back"
             self.settings.handle(key(pygame.K_DOWN), size, self.preferences)

@@ -9,16 +9,16 @@ from pygame._sdl2.video import messagebox
 
 from .audio import CafeAudio
 from .artwork import ArtworkError
-from .config import PROJECT_ROOT, load_settings, load_theme
+from .config import ASSET_ROOT, load_settings, load_theme
 from .cursor import install_cursor
 from .economy import CafeEconomy
 from .fonts import resolve_font
-from .game_screen import GameScreen, panel_geometry
-from .menu import Action, Menu, Screen
+from .screens.game_screen import GameScreen, panel_geometry
+from .screens.menu import Action, Menu, Screen
 from .preferences import Preferences, load_preferences, preferences_path, save_preferences
 from .progress import Progress, load_progress
 from .session_lock import ProfileInUse, lock_profile
-from .settings_screen import Command, SettingsScreen
+from .screens.settings_screen import Command, SettingsScreen
 
 
 def background_crop(source_rect, window_size):
@@ -43,7 +43,7 @@ def fit_background(image, window_size):
 
 
 def load_background(path, bundled_name, fallback_color):
-    bundled = PROJECT_ROOT / "assets" / bundled_name
+    bundled = ASSET_ROOT / "backgrounds" / bundled_name
     try:
         return pygame.image.load(str(path)).convert(), False
     except (OSError, pygame.error):
@@ -146,7 +146,7 @@ class Application:
 
     def attach_resize_hook(self, fullscreen):
         if not fullscreen and pygame.display.get_driver() == "windows":
-            from .windows_resize import repaint_during_resize
+            from .platform.windows_resize import repaint_during_resize
 
             hwnd = pygame.display.get_wm_info()["window"]
             self.resize_hook.enter_context(repaint_during_resize(hwnd, self.draw_frame))

@@ -73,10 +73,12 @@ your user account.
 
 ## Project layout
 
-`main.py` launches the game. `game/app.py` handles the window and screen
-transitions, `game/menu.py` handles menu drawing and input, and
-`game/config.py` loads the project defaults. Images live in `assets/`
-and automated checks in `tests/`.
+- `main.py` launches the game. `game/app.py` manages the window and screen transitions.
+- `game/screens/` contains the menus, Settings, and café rendering.
+- `game/platform/` contains the Windows resize integration.
+- `game/config.py` loads the root-level `settings.toml` and `theme.toml`.
+- `assets/` groups backgrounds, fonts, café artwork, and audio by purpose.
+- `tests/` contains the automated checks.
 
 `game/controls.py` defines the actions and default bindings. Screen input calls
 `bindings.matches(action, key)` so a saved remap changes behavior as well as
@@ -84,5 +86,6 @@ the label in Settings. Add new actions here when their gameplay behavior exists.
 
 Edit `theme.toml` to customize the menu palette, button and focus borders,
 font sizes, and layout in logical pixels. To use your own font, put the font
-file in `assets/` and set `typography.font_file` to its path. The default uses
+file in `assets/fonts/` and set `typography.font_file` to its path relative to
+`theme.toml`. The default uses
 Pygame's bundled font.

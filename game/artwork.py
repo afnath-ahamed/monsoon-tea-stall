@@ -2,7 +2,7 @@
 
 import pygame
 
-from .config import PROJECT_ROOT
+from .config import ASSET_ROOT
 
 
 class ArtworkError(ValueError):
@@ -11,7 +11,7 @@ class ArtworkError(ValueError):
 
 def load_artwork(filename, *, alpha=True):
     try:
-        image = pygame.image.load(PROJECT_ROOT / "assets" / filename)
+        image = pygame.image.load(ASSET_ROOT / filename)
         return image.convert_alpha() if alpha else image.convert()
     except (OSError, pygame.error) as error:
         raise ArtworkError(f"Could not load assets/{filename}.") from error

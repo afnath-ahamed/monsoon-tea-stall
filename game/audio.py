@@ -4,11 +4,11 @@ import logging
 
 import pygame
 
-from .config import PROJECT_ROOT
+from .config import ASSET_ROOT
 
 
-AUDIO_DIR = PROJECT_ROOT / "assets" / "audio"
-PLAYLIST = ("maple-morning.ogg", "lantern-evening.ogg")
+AUDIO_DIR = ASSET_ROOT / "audio"
+PLAYLIST = ("music/maple-morning.ogg", "music/lantern-evening.ogg")
 
 
 def load_sound(name):
@@ -36,9 +36,9 @@ class CafeAudio:
         except (OSError, pygame.error):
             logging.getLogger(__name__).info("Café audio is unavailable", exc_info=True)
             return
-        self.forest = load_sound("forest")
+        self.forest = load_sound("ambience/forest")
         for name in ("menu", "purchase", "tip"):
-            sound = load_sound(name)
+            sound = load_sound(f"effects/{name}")
             if sound is not None:
                 self.effects[name] = sound
         self.available = True
