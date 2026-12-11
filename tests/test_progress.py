@@ -566,6 +566,27 @@ class CafeProgressTests(unittest.TestCase):
                     self.assertNotEqual(preview.layer.get_at(sample), pygame.Color(expected))
         self.assertEqual(game.economy.balance, 150)
 
+    def test_binding_cancel_does_not_pass_queued_escape_to_settings(self):
+        app = self.launch()
+        app.open_settings()
+        app.settings.select_category("Controls")
+        app.settings.focus = "up"
+        size = pygame.display.get_surface().get_size()
+        enter = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN)
+        escape = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)
+        app.draw_frame(size)
+        app.handle(enter, size, 100)
+        self.assertIsNotNone(app.settings.capture)
+        app.draw_frame(size)
+
+        app.handle(escape, size, 200)
+        self.assertIsNone(app.settings.capture)
+        app.handle(escape, size, 200)
+        self.assertIs(app.menu.screen, Screen.SETTINGS)
+        app.draw_frame(size)
+        app.handle(escape, size, 210)
+        self.assertIs(app.menu.screen, Screen.TITLE)
+
     def test_pause_menu_reuses_scene_until_resize_or_resume(self):
         app = self.launch()
         app.new_game(0)
@@ -574,6 +595,8 @@ class CafeProgressTests(unittest.TestCase):
         game = app.game_screen
         with patch.object(game, "draw", wraps=game.draw) as draw:
             original = app.draw_frame(size)
+            area, _ = app.menu.layout(size, app.preferences.fullscreen)
+            self.assertEqual(app.pause_background.get_size(), area.size)
             pixels = pygame.image.tobytes(original, "RGB")
             app.menu.focus = 1
             self.assertIs(app.draw_frame(size), original)
