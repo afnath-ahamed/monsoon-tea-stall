@@ -23,11 +23,11 @@ def load_sound(name):
 class CafeAudio:
     def __init__(self, preferences):
         self.available = False
-        self.mute_all_sound = preferences.mute_all_sound
         self.music_available = False
         self.forest = None
         self.effects = {}
         self.track_index = -1
+        self.failed_tracks = set()
         self.scene = "title"
         self.ambience_ducked = False
         try:
@@ -47,17 +47,16 @@ class CafeAudio:
         self.set_volumes(preferences)
 
     def set_volumes(self, preferences):
-        self.mute_all_sound = preferences.mute_all_sound
         if not self.available:
             return
-        master = 0.0 if self.mute_all_sound else preferences.master_volume / 100
+        master = 0.0 if preferences.mute_all_sound else preferences.master_volume / 100
         self.music_volume = master * preferences.music_volume / 100
         pygame.mixer.music.set_volume(self.music_volume)
         self.ambience_volume = master * preferences.ambience_volume / 100
         self.update_ambience_gain()
         for sound in self.effects.values():
             sound.set_volume(master * preferences.effects_volume / 100)
-            if self.mute_all_sound:
+            if sound.get_volume() == 0:
                 sound.stop()
 
     def update_ambience_gain(self):
@@ -67,8 +66,9 @@ class CafeAudio:
             self.forest.set_volume(self.ambience_volume * gain)
 
     def play_effect(self, name):
-        if self.available and not self.mute_all_sound and name in self.effects:
-            self.effects[name].play()
+        sound = self.effects.get(name)
+        if self.available and sound is not None and sound.get_volume() > 0:
+            sound.play()
 
     def update(self, scene):
         if not self.available:
@@ -91,11 +91,14 @@ class CafeAudio:
     def advance_music(self):
         for _ in PLAYLIST:
             self.track_index = (self.track_index + 1) % len(PLAYLIST)
+            if self.track_index in self.failed_tracks:
+                continue
             try:
                 pygame.mixer.music.load(str(AUDIO_DIR / PLAYLIST[self.track_index]))
                 pygame.mixer.music.set_volume(self.music_volume)
                 pygame.mixer.music.play()
             except (OSError, pygame.error):
+                self.failed_tracks.add(self.track_index)
                 logging.getLogger(__name__).warning("Could not play café music", exc_info=True)
             else:
                 return
