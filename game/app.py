@@ -263,15 +263,15 @@ class Application:
                 )
             return frame
         if self.menu.screen is Screen.PAUSED:
-            if self.pause_background is None or self.pause_background.get_size() != size:
-                self.pause_background = self.game_screen.draw(size, self.preferences.text_scale).copy()
+            area, _ = self.menu.layout(size, self.preferences.fullscreen)
+            if self.pause_frame is None or self.pause_frame.get_size() != size:
+                self.pause_frame = self.game_screen.draw(size, self.preferences.text_scale).copy()
                 shade = pygame.Surface(size)
                 shade.set_alpha(145)
-                self.pause_background.blit(shade, (0, 0))
-                self.pause_frame = self.pause_background.copy()
+                self.pause_frame.blit(shade, (0, 0))
+                self.pause_background = self.pause_frame.subsurface(area).copy()
             else:
-                area, _ = self.menu.layout(size, self.preferences.fullscreen)
-                self.pause_frame.blit(self.pause_background, area, area)
+                self.pause_frame.blit(self.pause_background, area.topleft)
             return self.menu.draw(size, self.preferences.fullscreen, self.pause_frame)
         if self.menu.screen is not Screen.SETTINGS:
             return self.menu.draw(size, self.preferences.fullscreen)
@@ -419,7 +419,10 @@ class Application:
             return True
         if self.menu.screen is Screen.SETTINGS:
             preferences = self.preview.preferences if self.preview else self.preferences
+            had_binding_prompt = self.settings.capture is not None
             command = self.settings.handle(event, size, preferences, self.preview is not None)
+            if had_binding_prompt and self.settings.capture is None:
+                self.drawn_size = None
             if command is Command.BACK:
                 self.show_screen(self.settings_origin)
             elif command in (Command.KEEP, Command.REVERT):
