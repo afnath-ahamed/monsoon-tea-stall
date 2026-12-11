@@ -117,6 +117,8 @@ class AudioTests(unittest.TestCase):
         screen = SettingsScreen(load_theme(), defaults, ())
         screen.select_category("Audio")
         updated = replace(defaults, master_volume=0, frame_rate=30)
+        updated = screen.activate("mute_all_sound", updated)
+        self.assertTrue(updated.mute_all_sound)
         self.assertEqual(screen.activate("master_volume", updated, -1).master_volume, 0)
         for name in ("master_volume", "music_volume", "ambience_volume", "effects_volume"):
             updated = screen.activate(name, updated)
@@ -132,14 +134,34 @@ class AudioTests(unittest.TestCase):
         settings.select_category("Audio")
         settings.music_available = False
         self.assertEqual([option.enabled for option in settings.options(defaults)],
-                         [True, False, True, True])
+                         [True, True, False, True, True])
         self.assertIsNone(settings.activate("music_volume", defaults))
         self.assertNotEqual(settings.activate("ambience_volume", defaults), defaults)
         settings.ambience_available = False
         settings.effects_available = False
         self.assertEqual([option.enabled for option in settings.options(defaults)],
-                         [False, False, False, False])
+                         [True, False, False, False, False])
         self.assertIsNone(settings.activate("effects_volume", defaults))
+
+    def test_global_mute_silences_all_channels_and_restores_levels(self):
+        preferences = Preferences()
+        with patch.dict("os.environ", {"SDL_AUDIODRIVER": "dummy"}):
+            self.addCleanup(pygame.mixer.quit)
+            audio = CafeAudio(preferences)
+            audio.update("game")
+            audio.play_effect("tip")
+            audio.set_volumes(replace(preferences, mute_all_sound=True))
+            audio.update("paused")
+            pygame.mixer.music.stop()
+            audio.update("paused")
+            self.assertTrue(pygame.mixer.music.get_busy())
+            self.assertEqual(pygame.mixer.music.get_volume(), 0)
+            self.assertEqual(audio.forest.get_volume(), 0)
+            self.assertTrue(all(sound.get_volume() == 0 for sound in audio.effects.values()))
+            audio.set_volumes(preferences)
+            self.assertAlmostEqual(pygame.mixer.music.get_volume(), .44, delta=.01)
+            self.assertAlmostEqual(audio.forest.get_volume(), .14, delta=.01)
+            self.assertAlmostEqual(audio.effects["tip"].get_volume(), .56, delta=.01)
 
     def test_preference_write_failure_is_reported_to_caller(self):
         with patch("game.preferences.write_json", side_effect=PermissionError), self.assertLogs(
