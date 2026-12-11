@@ -52,9 +52,15 @@ class SettingsTests(unittest.TestCase):
                 self.assertEqual((audio_area, audio_size), (area, logical))
                 self.assertLess(max(row.bottom for row in audio_rows.values()), logical[1] - 134)
                 mute = self.settings.choice_rect(audio_rows["mute_all_sound"])
+                sound_option = self.settings.options(self.preferences)[0]
+                self.assertEqual(sound_option.label, "Game Sound")
+                self.assertEqual(self.settings.value_label(sound_option, self.preferences), "On")
                 muted = click(mute.center)
                 self.assertTrue(muted.mute_all_sound)
-                self.assertFalse(self.settings.handle(key(pygame.K_RETURN), size, muted).mute_all_sound)
+                self.assertEqual(self.settings.value_label(sound_option, muted), "Off")
+                enabled = self.settings.handle(key(pygame.K_RETURN), size, muted)
+                self.assertFalse(enabled.mute_all_sound)
+                self.assertEqual(self.settings.value_label(sound_option, enabled), "On")
 
     def test_category_focus_and_accessibility_reset(self):
         size = (1280, 720)
