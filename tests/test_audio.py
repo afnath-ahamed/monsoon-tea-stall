@@ -27,13 +27,13 @@ class AudioTests(unittest.TestCase):
                 self.assertTrue(audio.ambience.get_busy())
                 self.assertEqual(audio.track_index, 0)
             audio.update("paused")
-            self.assertAlmostEqual(audio.ambience.get_volume(), .14, delta=.01)
+            self.assertAlmostEqual(audio.forest.get_volume(), .14, delta=.01)
             for name in ("menu", "purchase", "tip"):
                 audio.play_effect(name)
                 self.assertGreater(audio.effects[name].get_num_channels(), 0)
             audio.set_volumes(replace(defaults, master_volume=0))
             self.assertEqual(pygame.mixer.music.get_volume(), 0)
-            self.assertEqual(audio.ambience.get_volume(), 0)
+            self.assertEqual(audio.forest.get_volume(), 0)
             for expected in (1, 0):
                 pygame.mixer.music.stop()
                 audio.update("paused")
@@ -42,6 +42,26 @@ class AudioTests(unittest.TestCase):
                 self.assertEqual(pygame.mixer.music.get_volume(), 0)
             audio.update("title")
             self.assertEqual(audio.track_index, 0)
+
+    def test_fade_in_preserves_mute_and_pause_gain(self):
+        defaults = Preferences()
+        with patch.dict("os.environ", {"SDL_AUDIODRIVER": "dummy"}):
+            self.addCleanup(pygame.mixer.quit)
+            audio = CafeAudio(replace(defaults, ambience_volume=0))
+            audio.update("game")
+            pygame.time.wait(400)
+            self.assertTrue(audio.ambience.get_busy())
+            self.assertEqual(audio.ambience.get_volume() * audio.forest.get_volume(), 0)
+
+            audio.update("title")
+            audio.update("game")
+            audio.update("paused")
+            audio.set_volumes(defaults)
+            pygame.time.wait(400)
+            self.assertTrue(audio.ambience.get_busy())
+            self.assertAlmostEqual(audio.ambience.get_volume() * audio.forest.get_volume(), .14, delta=.01)
+            audio.update("game")
+            self.assertAlmostEqual(audio.ambience.get_volume() * audio.forest.get_volume(), .4, delta=.01)
 
     def test_missing_sound_keeps_other_audio_playing(self):
         load = pygame.mixer.Sound

@@ -56,9 +56,10 @@ class CafeAudio:
             sound.set_volume(master * preferences.effects_volume / 100)
 
     def update_ambience_gain(self):
-        gain = 0.35 if self.scene == "paused" else 1.0
-        if self.scene != "title":
-            self.ambience.set_volume(self.ambience_volume * gain)
+        if self.forest is not None:
+            gain = 0.35 if self.scene == "paused" else 1.0
+            # SDL_mixer owns channel volume during fades. Keep player gain on the sound.
+            self.forest.set_volume(self.ambience_volume * gain)
 
     def play_effect(self, name):
         if self.available and name in self.effects:
@@ -76,10 +77,10 @@ class CafeAudio:
             return
         if scene == "title":
             self.ambience.fadeout(350)
-        else:
-            if previous == "title":
-                self.ambience.play(self.forest, loops=-1, fade_ms=250)
-            self.update_ambience_gain()
+            return
+        self.update_ambience_gain()
+        if previous == "title":
+            self.ambience.play(self.forest, loops=-1, fade_ms=250)
 
     def advance_music(self):
         for _ in PLAYLIST:
