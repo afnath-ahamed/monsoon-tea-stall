@@ -419,6 +419,24 @@ class SettingsScreen:
             box(row, theme.settings_row)
             text(option.label, theme.typography.button_size, (row.x + 16, row.centery), anchor="midleft",
                  max_width=targets[0].x - row.x - 29)
+            if option.name == "mute_all_sound":
+                selection = targets[0]
+                focused = option.name == self.focus
+                hovered = selection.collidepoint(pointer)
+                box(selection, theme.settings_hover if hovered else colors.panel,
+                    focus if focused else colors.button_border)
+                track = pygame.Rect(0, 0, 48, 24)
+                track.midright = (selection.right - 10, selection.centery)
+                muted = preferences.mute_all_sound
+                pygame.draw.rect(panel, colors.primary_button if muted else theme.settings_row,
+                                 track, border_radius=track.height // 2)
+                pygame.draw.rect(panel, colors.heading_text, track, width=1, border_radius=track.height // 2)
+                thumb_x = track.right - 12 if muted else track.left + 12
+                pygame.draw.circle(panel, colors.heading_text, (thumb_x, track.centery), 8)
+                text(self.value_label(option, preferences), 25,
+                     ((selection.left + track.left) // 2, selection.centery),
+                     anchor="center", max_width=track.left - selection.left - 12)
+                continue
             for index, selection in enumerate(targets):
                 label = key_label(preferences.bindings.key((option.name, index))) if control else (
                     self.value_label(option, preferences)
