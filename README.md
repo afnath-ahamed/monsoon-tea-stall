@@ -4,7 +4,7 @@ Grow a tiny café in autumnal Japan. Collect tips, upgrade your stall, and watch
 
 [Run the game](#quick-start)
 
-![Gameplay from Lantern Leaf Café showing the upgraded stall, cat barista, and upgrade menu](docs/screenshots/lantern-leaf-cafe.png)
+![Lantern Leaf Café promotional banner featuring the cat barista and an illustrated café screen](docs/lantern-leaf-cafe-banner.png)
 
 ## Play
 
