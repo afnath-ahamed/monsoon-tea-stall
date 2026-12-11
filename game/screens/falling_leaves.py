@@ -7,7 +7,7 @@ from random import Random
 
 import pygame
 
-from .artwork import ArtworkError, load_artwork
+from ..artwork import ArtworkError, load_artwork
 
 
 RED_LEAF = 0
@@ -87,7 +87,7 @@ class FallingLeaves:
         self.random = Random() if random is None else random
         self.sprites = []
         for color in ("red", "orange"):
-            filename = f"cafe-leaf-{color}.png"
+            filename = f"cafe/effects/cafe-leaf-{color}.png"
             try:
                 image = load_artwork(filename)
                 bounds = image.get_bounding_rect(min_alpha=24)

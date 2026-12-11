@@ -5,9 +5,9 @@ from enum import Enum, auto
 
 import pygame
 
-from .controls import MENU_ACTIONS, assignable, key_label
+from ..controls import MENU_ACTIONS, assignable, key_label
 from .menu import fit_ui_scale
-from .preferences import AUDIO_FIELDS, FRAME_RATES, SCALES, VOLUMES
+from ..preferences import AUDIO_FIELDS, FRAME_RATES, SCALES, VOLUMES
 
 
 CATEGORIES = ("Display", "Audio", "Accessibility", "Controls")

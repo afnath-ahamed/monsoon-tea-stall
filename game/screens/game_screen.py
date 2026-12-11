@@ -3,7 +3,7 @@
 import pygame
 
 from .cafe_preview import CafePreview
-from .economy import EARNING_POP_TIME, TIP_BOUNCE, TIP_FLIGHT, CafeEconomy
+from ..economy import EARNING_POP_TIME, TIP_BOUNCE, TIP_FLIGHT, CafeEconomy
 
 
 # Panel dimensions and offsets measured in the reference layout.

@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 @unittest.skipUnless(sys.platform == "win32", "Requires the Win32 resize handler")
 class WindowsResizeTests(unittest.TestCase):
     def test_repaints_during_native_resize_and_removes_handler_on_exit(self):
-        from game import windows_resize as native
+        from game.platform import windows_resize as native
 
         draw_frame = Mock()
         with (

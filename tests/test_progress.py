@@ -13,7 +13,7 @@ from game import app as app_module
 from game.app import Application
 from game.config import load_settings, load_theme
 from game.economy import CERAMIC_CUP, COUNTER_REPAIR, GARDEN_STOOL, MAPLEWOOD_SIGN, MOKA_POT, PAPER_LANTERN
-from game.menu import Action, Screen
+from game.screens.menu import Action, Screen
 from game.progress import load_progress
 from game.preferences import Preferences, load_preferences
 
@@ -69,7 +69,7 @@ class CafeProgressTests(unittest.TestCase):
         corrupt = self.prefs.with_name("corrupt.ttf")
         corrupt.write_bytes(b"not a font")
         theme = replace(theme, typography=replace(theme.typography, font_file=corrupt))
-        with patch("game.cafe_preview.TITLE_FONT", missing), self.assertLogs("game.fonts", level="WARNING"):
+        with patch("game.screens.cafe_preview.TITLE_FONT", missing), self.assertLogs("game.fonts", level="WARNING"):
             app = Application(load_settings(), theme, self.prefs, self.hook)
         self.assertIn("default font", app.menu.notice)
         self.assertIsNone(app.menu.theme.typography.font_file)
@@ -114,7 +114,8 @@ class CafeProgressTests(unittest.TestCase):
                 ):
                     app_module.main()
                 notice.assert_called_once()
-                self.assertIn(f"assets/{missing}", notice.call_args.args[1])
+                folder = "effects" if missing == "cafe-tip-coin.png" else "scene"
+                self.assertIn(f"assets/cafe/{folder}/{missing}", notice.call_args.args[1])
 
     def test_missing_stool_artwork_uses_a_visible_placeholder(self):
         load_image = pygame.image.load
@@ -126,7 +127,7 @@ class CafeProgressTests(unittest.TestCase):
 
         with (
             patch.object(pygame.image, "load", side_effect=load_without_stool),
-            self.assertLogs("game.cafe_preview", level="WARNING"),
+            self.assertLogs("game.screens.cafe_preview", level="WARNING"),
         ):
             app = self.launch()
         self.click_menu(app, Action.START, 0)

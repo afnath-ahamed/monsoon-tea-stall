@@ -11,6 +11,7 @@ from .preferences import FRAME_RATES
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+ASSET_ROOT = PROJECT_ROOT / "assets"
 
 
 @dataclass(frozen=True)

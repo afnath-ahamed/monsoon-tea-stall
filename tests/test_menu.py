@@ -8,8 +8,8 @@ import pygame
 
 from game import app
 from game.config import PROJECT_ROOT, load_theme
-from game.game_screen import PANEL_BORDER, PANEL_EDGE, panel_geometry
-from game.menu import Action, Menu, Screen
+from game.screens.game_screen import PANEL_BORDER, PANEL_EDGE, panel_geometry
+from game.screens.menu import Action, Menu, Screen
 from game.preferences import Preferences, load_preferences, save_preferences
 
 

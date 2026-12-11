@@ -9,7 +9,7 @@ import pygame
 from game.audio import CafeAudio
 from game.config import load_theme
 from game.preferences import Preferences, load_preferences, save_preferences
-from game.settings_screen import SettingsScreen
+from game.screens.settings_screen import SettingsScreen
 
 
 class AudioTests(unittest.TestCase):

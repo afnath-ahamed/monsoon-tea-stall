@@ -5,9 +5,9 @@ from random import Random
 
 import pygame
 
-from .artwork import ArtworkError, load_artwork
-from .config import PROJECT_ROOT
-from .economy import (
+from ..artwork import ArtworkError, load_artwork
+from ..config import ASSET_ROOT
+from ..economy import (
     CERAMIC_CUP,
     COUNTER_REPAIR,
     EARNING_POP_TIME,
@@ -19,10 +19,10 @@ from .economy import (
     TIP_FLIGHT,
 )
 from .falling_leaves import FallingLeaves
-from .fonts import resolve_font
+from ..fonts import resolve_font
 
 
-TITLE_FONT = PROJECT_ROOT / "assets" / "Fredoka-Bold.ttf"
+TITLE_FONT = ASSET_ROOT / "fonts" / "Fredoka-Bold.ttf"
 TITLE_COLOR = "#2e1524"
 
 
@@ -88,9 +88,9 @@ def load_upgrade_artwork(filename, width, fallback_height, label=None):
 
 def place_barista(stall):
     """Keep the cat and paws visible over the stall's own counter."""
-    artwork = load_artwork("cafe-cat-barista.png")
+    artwork = load_artwork("cafe/scene/cafe-cat-barista.png")
     if artwork.get_width() < 1160 or artwork.get_height() < 1134:
-        raise ArtworkError("assets/cafe-cat-barista.png is too small for the barista animation.")
+        raise ArtworkError("assets/cafe/scene/cafe-cat-barista.png is too small for the barista animation.")
     counter_y = 1080
     crop = pygame.Rect(210, 376, 950, 758)
     cat = pygame.Surface(crop.size, pygame.SRCALPHA)
@@ -176,7 +176,7 @@ class CafePreview:
         self.size = size
         self.sign = None
         try:
-            sign = load_artwork("cafe-hanging-sign.png")
+            sign = load_artwork("cafe/scene/cafe-hanging-sign.png")
         except ArtworkError as error:
             logging.getLogger(__name__).warning("%s", error)
         else:
@@ -188,19 +188,19 @@ class CafePreview:
         self.scene_rect = pygame.Rect(515, 26, 553, 659)
         self.scene_area = self.scene_rect.inflate(-10, -10)
         try:
-            backdrop = load_artwork("cafe-scene-background.png", alpha=False)
+            backdrop = load_artwork("cafe/scene/cafe-scene-background.png", alpha=False)
         except ArtworkError as error:
             logging.getLogger(__name__).warning("%s Using a solid backdrop.", error)
             backdrop = pygame.Surface((1, 1))
             backdrop.fill("#561c29")
         self.backdrop = fit_background(backdrop, self.scene_area.size)
-        self.canopy = load_scene_artwork("cafe-leaf-canopy.png", self.scene_area.width)
-        self.floor = load_scene_artwork("cafe-floor-strip.png", self.scene_area.width)
+        self.canopy = load_scene_artwork("cafe/scene/cafe-leaf-canopy.png", self.scene_area.width)
+        self.floor = load_scene_artwork("cafe/scene/cafe-floor-strip.png", self.scene_area.width)
         self.floor_rect = self.floor.get_rect(bottomleft=(0, self.scene_area.height))
-        self.stall = load_scene_artwork("cafe-stall.png", round(self.scene_area.width * 0.52))
+        self.stall = load_scene_artwork("cafe/scene/cafe-stall.png", round(self.scene_area.width * 0.52))
         self.stall_rect = self.stall.get_rect(midbottom=(self.scene_area.width // 2, self.floor_rect.top))
         self.repaired_counter = load_upgrade_artwork(
-            "cafe-repaired-counter.png", round(self.stall_rect.width * 0.94), 25,
+            "cafe/upgrades/cafe-repaired-counter.png", round(self.stall_rect.width * 0.94), 25,
         )
         self.counter_rect = self.repaired_counter.get_rect(
             midtop=(self.stall_rect.centerx, self.stall_rect.top + round(self.stall_rect.height * 0.635)),
@@ -208,7 +208,7 @@ class CafePreview:
         shelf_edge = self.counter_rect.left
         shelf_top = self.counter_rect.top
         self.shelf_rect = pygame.Rect(shelf_edge - 56, shelf_top, 65, 14)
-        self.ceramic_cup = load_upgrade_artwork("cafe-ceramic-cup.png", 32, 22, "Cup")
+        self.ceramic_cup = load_upgrade_artwork("cafe/upgrades/cafe-ceramic-cup.png", 32, 22, "Cup")
         # Leave clear spaces for the barista's two paws along the counter edge.
         counter_cup_centers = (0.075, 0.21, 0.50, 0.77)
         cup_centers = (shelf_edge - 26,) + tuple(
@@ -226,7 +226,7 @@ class CafePreview:
             (support_anchor, shelf_top + 42),
             (support_anchor, shelf_top + 53),
         )
-        self.moka_pot = load_upgrade_artwork("cafe-moka-pot.png", 38, 61, "Moka")
+        self.moka_pot = load_upgrade_artwork("cafe/upgrades/cafe-moka-pot.png", 38, 61, "Moka")
         self.moka_pot_rect = self.moka_pot.get_rect(
             midbottom=(self.stall_rect.left + round(self.stall_rect.width * 0.89), self.counter_rect.top + 2),
         )
@@ -247,14 +247,14 @@ class CafePreview:
         self.layer_key = None
         self.title_font = resolve_font(TITLE_FONT)
         self.earnings_font = pygame.font.Font(self.title_font, 30)
-        self.tip_coin = load_scene_artwork("cafe-tip-coin.png", 38)
-        self.lantern = load_upgrade_artwork("cafe-paper-lantern.png", 35, 75, "Lamp")
+        self.tip_coin = load_scene_artwork("cafe/effects/cafe-tip-coin.png", 38)
+        self.lantern = load_upgrade_artwork("cafe/upgrades/cafe-paper-lantern.png", 35, 75, "Lamp")
         self.lantern_rect = self.lantern.get_rect(midtop=(self.stall_rect.left + 5, self.stall_rect.top + 78))
-        self.maplewood_banner = load_upgrade_artwork("cafe-maplewood-banner.png", 126, 39, "Café")
+        self.maplewood_banner = load_upgrade_artwork("cafe/upgrades/cafe-maplewood-banner.png", 126, 39, "Café")
         self.maplewood_banner_rect = self.maplewood_banner.get_rect(
             midtop=(self.stall_rect.centerx, self.stall_rect.top + 64),
         )
-        sign = load_upgrade_artwork("cafe-maplewood-sign.png", 54, 194, "Café")
+        sign = load_upgrade_artwork("cafe/upgrades/cafe-maplewood-sign.png", 54, 194, "Café")
         self.maplewood_sign = pygame.transform.rotozoom(sign, -5, 1)
         self.maplewood_sign_rect = self.maplewood_sign.get_rect(
             midbottom=(self.stall_rect.right + 38, self.floor_rect.top),
@@ -262,7 +262,7 @@ class CafePreview:
         self.maplewood_sign_rect.bottom += (
             self.maplewood_sign.get_height() - self.maplewood_sign.get_bounding_rect(24).bottom
         )
-        self.garden_stool = load_upgrade_artwork("cafe-garden-stool.png", 68, 61, "Stool")
+        self.garden_stool = load_upgrade_artwork("cafe/upgrades/cafe-garden-stool.png", 68, 61, "Stool")
         # Fill the counter starting from the center, then place the stool beside the tip area.
         self.garden_stool_rects = tuple(
             self.garden_stool.get_rect(

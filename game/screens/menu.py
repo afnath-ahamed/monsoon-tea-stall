@@ -4,7 +4,7 @@ from enum import Enum, auto
 
 import pygame
 
-from .preferences import Preferences, SCALES
+from ..preferences import Preferences, SCALES
 
 
 def fit_ui_scale(available, preferred, percent):

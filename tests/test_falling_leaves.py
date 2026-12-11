@@ -5,9 +5,9 @@ from unittest.mock import patch
 import pygame
 
 from game.app import fit_background
-from game.cafe_preview import foreground_mask
-from game.config import PROJECT_ROOT
-from game.falling_leaves import RED_LEAF, SETTLE_TIME, FallingLeaves
+from game.screens.cafe_preview import foreground_mask
+from game.config import ASSET_ROOT
+from game.screens.falling_leaves import RED_LEAF, SETTLE_TIME, FallingLeaves
 
 
 class FallingLeavesTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class FallingLeavesTests(unittest.TestCase):
         self.size = (543, 649)
         self.landing_line = 580
         self.stall = pygame.Rect(130, 287, 282, 293)
-        backdrop = pygame.image.load(PROJECT_ROOT / "assets" / "cafe-scene-background.png")
+        backdrop = pygame.image.load(ASSET_ROOT / "cafe" / "scene" / "cafe-scene-background.png")
         self.foreground = foreground_mask(fit_background(backdrop, self.size))
 
     def test_spawn_sequence_and_motion_are_independent_of_frame_rate(self):
