@@ -77,7 +77,7 @@ class SettingsScreen:
         if self.category == "Audio":
             channels = (self.music_available, self.ambience_available, self.effects_available)
             enabled = (any(channels), *channels)
-            return [Option("mute_all_sound", "Mute All Sound", (False, True))] + [
+            return [Option("mute_all_sound", "Game Sound", (False, True))] + [
                 Option(name, label, VOLUMES, self.audio_available and available)
                 for name, label, available in zip(AUDIO_FIELDS, ("Master", "Music", "Ambience", "Sound Effects"), enabled)
             ]
@@ -141,7 +141,9 @@ class SettingsScreen:
             return f"{value[0]} × {value[1]}"
         if option.name == "frame_rate":
             return f"{value} FPS"
-        if option.name in ("high_contrast", "mute_all_sound"):
+        if option.name == "mute_all_sound":
+            return "Off" if value else "On"
+        if option.name == "high_contrast":
             return "On" if value else "Off"
         return f"{value}%"
 
@@ -427,11 +429,11 @@ class SettingsScreen:
                     focus if focused else colors.button_border)
                 track = pygame.Rect(0, 0, 48, 24)
                 track.midright = (selection.right - 10, selection.centery)
-                muted = preferences.mute_all_sound
-                pygame.draw.rect(panel, colors.primary_button if muted else theme.settings_row,
+                sound_on = not preferences.mute_all_sound
+                pygame.draw.rect(panel, colors.primary_button if sound_on else theme.settings_row,
                                  track, border_radius=track.height // 2)
                 pygame.draw.rect(panel, colors.heading_text, track, width=1, border_radius=track.height // 2)
-                thumb_x = track.right - 12 if muted else track.left + 12
+                thumb_x = track.right - 12 if sound_on else track.left + 12
                 pygame.draw.circle(panel, colors.heading_text, (thumb_x, track.centery), 8)
                 text(self.value_label(option, preferences), 25,
                      ((selection.left + track.left) // 2, selection.centery),

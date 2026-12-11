@@ -52,7 +52,7 @@ An uncollected coin keeps the value it had when it appeared. Sales pause while t
 | Move focus in Settings | Tab or Shift+Tab |
 
 - **Display** offers windowed and borderless fullscreen modes and 30, 60, or 120 FPS limits. Confirm a mode change within 10 seconds to keep it.
-- **Audio** offers **Mute All Sound** and separate Master, Music, Ambience, and Sound Effects levels. Turning mute off restores the individual levels. The soundtrack rotates between *Maple Morning* and *Lantern Evening*, and forest ambience softens during pause.
+- **Audio** offers a **Game Sound** switch and separate Master, Music, Ambience, and Sound Effects levels. Switch it off to silence the game, or on to restore your saved levels. The soundtrack rotates between *Maple Morning* and *Lantern Evening*, and forest ambience softens during pause.
 - **Accessibility** lets you adjust UI scale, text size, and focus contrast.
 - **Controls** lets you edit primary and alternate menu bindings. Enter and Esc remain available as fallbacks.
 
