@@ -89,6 +89,8 @@ class Application:
         self.drawn_size = None
         self.settings_origin = Screen.TITLE
         self.paused_at = None
+        self.pause_background = None
+        self.pause_frame = None
         self.paused_duration = 0
         self.game_pointer = None
         self.window = None
@@ -236,6 +238,8 @@ class Application:
     def show_screen(self, screen):
         self.menu.show(screen)
         self.drawn_size = None
+        self.pause_background = None
+        self.pause_frame = None
 
     def draw_frame(self, size):
         frame = self.render_frame(size)
@@ -259,11 +263,16 @@ class Application:
                 )
             return frame
         if self.menu.screen is Screen.PAUSED:
-            frame = self.game_screen.draw(size, self.preferences.text_scale).copy()
-            shade = pygame.Surface(size)
-            shade.set_alpha(145)
-            frame.blit(shade, (0, 0))
-            return self.menu.draw(size, self.preferences.fullscreen, frame)
+            if self.pause_background is None or self.pause_background.get_size() != size:
+                self.pause_background = self.game_screen.draw(size, self.preferences.text_scale).copy()
+                shade = pygame.Surface(size)
+                shade.set_alpha(145)
+                self.pause_background.blit(shade, (0, 0))
+                self.pause_frame = self.pause_background.copy()
+            else:
+                area, _ = self.menu.layout(size, self.preferences.fullscreen)
+                self.pause_frame.blit(self.pause_background, area, area)
+            return self.menu.draw(size, self.preferences.fullscreen, self.pause_frame)
         if self.menu.screen is not Screen.SETTINGS:
             return self.menu.draw(size, self.preferences.fullscreen)
         frame = self.menu.background_frame(size)

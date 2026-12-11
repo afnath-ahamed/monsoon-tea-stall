@@ -25,6 +25,12 @@ class SettingsTests(unittest.TestCase):
         self.preferences = Preferences()
         self.settings = SettingsScreen(load_theme(), self.preferences, ((640, 360), (1280, 720)))
 
+    def draw_settings(self, size, preferences):
+        if not pygame.font.get_init():
+            pygame.font.init()
+            self.addCleanup(pygame.font.quit)
+        self.settings.draw(pygame.Surface(size), preferences)
+
     def test_mouse_targets_follow_the_layout_at_wide_and_narrow_sizes(self):
         for size in ((1280, 720), (640, 960)):
             with self.subTest(size=size):
@@ -129,6 +135,7 @@ class SettingsTests(unittest.TestCase):
         self.settings.select_category("Controls")
         for decision in (pygame.K_ESCAPE, pygame.K_RETURN):
             self.settings.activate("up", self.preferences)
+            self.draw_settings(size, self.preferences)
             self.settings.handle(key(pygame.K_DOWN), size, self.preferences)
             if decision == pygame.K_RETURN:
                 self.assertIsNone(self.settings.handle(key(decision), size, self.preferences))
@@ -140,7 +147,7 @@ class SettingsTests(unittest.TestCase):
                 click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=point)
                 self.assertIsNone(self.settings.handle(click, size, self.preferences))
                 self.assertIsNotNone(self.settings.conflict)
-                self.settings.draw(pygame.Surface(size), self.preferences)
+            self.draw_settings(size, self.preferences)
             result = self.settings.handle(key(decision), size, self.preferences)
             if decision == pygame.K_ESCAPE:
                 self.assertIsNone(result)
@@ -164,12 +171,18 @@ class SettingsTests(unittest.TestCase):
         clear, cancel = self.settings.dialog_buttons(logical)
         click(alternate.center, self.preferences)
         self.assertEqual(self.settings.capture, ("up", 1))
+        self.assertIsNone(self.settings.handle(key(pygame.K_DELETE), size, self.preferences))
+        self.assertIsNone(click(clear.center, self.preferences))
+        self.assertEqual(self.settings.capture, ("up", 1))
+        self.draw_settings(size, self.preferences)
         click(cancel.center, self.preferences)
         self.assertIsNone(self.settings.capture)
         click(alternate.center, self.preferences)
+        self.draw_settings(size, self.preferences)
         changed = self.settings.handle(key(pygame.K_i), size, self.preferences)
         self.assertEqual(changed.bindings.pair("up"), (pygame.K_UP, pygame.K_i))
         click(alternate.center, changed)
+        self.draw_settings(size, changed)
         result = click(clear.center, changed)
         self.assertEqual(result.bindings.pair("up"), (pygame.K_UP, None))
 
@@ -180,6 +193,7 @@ class SettingsTests(unittest.TestCase):
         bindings = self.preferences.bindings.set_key(("up", 1), None).set_key(("down", 1), None)
         preferences = replace(self.preferences, bindings=bindings)
         self.settings.activate("up", preferences)
+        self.draw_settings(size, preferences)
         self.assertIsNone(self.settings.handle(key(pygame.K_DOWN), size, preferences))
         self.assertIsNone(self.settings.conflict)
         self.assertIn("needs its key", self.settings.notice)
@@ -214,6 +228,7 @@ class SettingsTests(unittest.TestCase):
     def test_print_screen_is_rejected_and_legacy_custom_bindings_survive(self):
         self.settings.select_category("Controls")
         self.settings.activate("down", self.preferences)
+        self.draw_settings((1280, 720), self.preferences)
         self.assertFalse(assignable(pygame.K_PRINTSCREEN))
         self.assertIsNone(self.settings.handle(key(pygame.K_PRINTSCREEN), (1280, 720), self.preferences))
         self.assertIn("reserved", self.settings.notice)
@@ -244,8 +259,10 @@ class SettingsTests(unittest.TestCase):
         size = (1280, 720)
         self.settings.select_category("Controls")
         self.settings.activate("confirm", self.preferences)
+        self.draw_settings(size, self.preferences)
         changed = self.settings.handle(key(pygame.K_f), size, self.preferences)
         self.settings.activate("back", changed)
+        self.draw_settings(size, changed)
         changed = self.settings.handle(key(pygame.K_q), size, changed)
         self.assertTrue(changed.bindings.matches("confirm", pygame.K_RETURN))
         self.assertTrue(changed.bindings.matches("back", pygame.K_ESCAPE))
