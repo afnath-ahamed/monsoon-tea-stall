@@ -176,3 +176,39 @@ class AudioTests(unittest.TestCase):
             "game.preferences", level="WARNING"
         ):
             self.assertFalse(save_preferences(Path("preferences.json"), Preferences()))
+
+    def test_zero_volume_stops_and_suppresses_effects(self):
+        defaults = Preferences()
+        with patch.dict("os.environ", {"SDL_AUDIODRIVER": "dummy"}):
+            self.addCleanup(pygame.mixer.quit)
+            audio = CafeAudio(defaults)
+            sound = audio.effects["purchase"]
+            for field in ("master_volume", "effects_volume"):
+                with self.subTest(field=field):
+                    audio.play_effect("purchase")
+                    self.assertGreater(sound.get_num_channels(), 0)
+                    audio.set_volumes(replace(defaults, **{field: 0}))
+                    self.assertEqual(sound.get_num_channels(), 0)
+                    audio.play_effect("purchase")
+                    audio.set_volumes(defaults)
+                    self.assertEqual(sound.get_num_channels(), 0)
+
+    def test_playlist_skips_failed_track_for_the_session(self):
+        with patch.dict("os.environ", {"SDL_AUDIODRIVER": "dummy"}):
+            self.addCleanup(pygame.mixer.quit)
+            audio = CafeAudio(Preferences())
+            load = pygame.mixer.music.load
+
+            def load_track(path):
+                if path.endswith("maple-morning.ogg"):
+                    raise FileNotFoundError(path)
+                load(path)
+
+            with patch.object(pygame.mixer.music, "load", side_effect=load_track) as loader:
+                with self.assertLogs("game.audio", level="WARNING") as logs:
+                    for _ in range(3):
+                        pygame.mixer.music.stop()
+                        audio.update("title")
+                        self.assertTrue(pygame.mixer.music.get_busy())
+                self.assertEqual(len(logs.output), 1)
+                self.assertEqual(loader.call_count, 4)
