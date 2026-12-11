@@ -1,37 +1,19 @@
 # Lantern Leaf Café
 
-Run a small café kiosk in autumnal Japan. Serve automatic sales, collect tips, and spend your earnings on upgrades that change the stall and improve its income.
+Grow a tiny café in autumnal Japan. Collect tips, upgrade your stall, and watch it change as you play.
 
-Lantern Leaf Café is a desktop idle game in development, built with Python 3.12 and Pygame.
+[Run the game](#quick-start)
 
-## Quick start
+![Gameplay from Lantern Leaf Café showing the upgraded stall, cat barista, and upgrade menu](docs/screenshots/lantern-leaf-cafe.png)
 
-Download or clone the repository, then open a terminal in the project folder. Use Python 3.12.
-
-### Windows PowerShell
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe main.py
-```
-
-### macOS and Linux
-
-```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python main.py
-```
-
-If your virtual environment is already active and the dependencies are installed, run `python main.py`.
-
-## How to play
+## Play
 
 1. Select **New Game** to start with ¥80. Sales earn ¥10 every two seconds at the start.
 2. Click gold coins to collect tips. The starting tip is worth ¥20.
 3. Buy upgrades to improve sales, tips, and the appearance of the stall.
-4. Click **Pause** or press **Esc** in the café. Choose **Save & Main Menu** to return to the title and **Continue** to pick up later.
+4. Press **Esc** to pause. Choose **Save & Main Menu** to leave and **Continue** to pick up later.
+
+### Upgrades
 
 | Upgrade | Cost | Effect |
 | --- | ---: | --- |
@@ -60,6 +42,28 @@ An uncollected coin keeps the value it had when it appeared. Sales pause while t
 - **Controls** lets you edit primary and alternate menu bindings. Enter and Esc remain available as fallbacks.
 
 **Restore Defaults** applies to the selected category. Settings persist across restarts. A manual window resize applies to the current session.
+
+## Quick start
+
+Lantern Leaf Café is a desktop game built with Python and Pygame. Install Python 3.12, then download or clone this repository and open a terminal in the project folder.
+
+### Windows PowerShell
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
+```
+
+### macOS and Linux
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python main.py
+```
+
+If your virtual environment is already active and the dependencies are installed, run `python main.py`.
 
 ## Saves and preferences
 
