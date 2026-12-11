@@ -114,3 +114,7 @@ python -m unittest discover -s tests -v
 ## Font credits
 
 Fredoka Bold is distributed with its [SIL Open Font License](assets/fonts/Fredoka-OFL.txt).
+
+## Audio credits
+
+The forest ambience is adapted from [Birdsong morning 01](https://commons.wikimedia.org/wiki/File:Birdsong_morning_01.ogg) by Martin Thurnherr. The recording was trimmed, crossfaded, filtered, and level-adjusted for looping. The adapted [forest loop](assets/audio/ambience/forest.ogg) is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
