@@ -1,10 +1,25 @@
-# Lantern Leaf Café
+<h1 align="center">Lantern Leaf Café</h1>
 
-Grow a tiny café in autumnal Japan. Collect tips, upgrade your stall, and watch it change as you play.
+<p align="center"><strong>Cozy Idle Café Game · Python &amp; Pygame</strong></p>
 
-[Run the game](#quick-start)
+<p align="center">
+  <img src="docs/lantern-leaf-cafe-banner.png" alt="Lantern Leaf Café promotional banner featuring the cat barista and an illustrated café screen" width="100%">
+</p>
 
-![Lantern Leaf Café promotional banner featuring the cat barista and an illustrated café screen](docs/lantern-leaf-cafe-banner.png)
+<p align="center">
+  Grow a tiny café in autumnal Japan. Collect tips, upgrade your stall, and watch it change as you play.
+</p>
+
+<p align="center">
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Run_the_game-7a3529" alt="Run the game"></a>
+  <a href="#development"><img src="https://img.shields.io/badge/Project_guide-695783" alt="Project guide"></a>
+  <a href="https://github.com/afnath-ahamed/monsoon-tea-stall/actions/workflows/tests.yml"><img src="https://github.com/afnath-ahamed/monsoon-tea-stall/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests on main"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/Pygame-2.6.1-2d6a4f" alt="Pygame 2.6.1">
+</p>
 
 ## Play
 
