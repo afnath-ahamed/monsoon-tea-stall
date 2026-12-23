@@ -11,7 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start"><img src="https://img.shields.io/badge/Run_the_game-7a3529" alt="Run the game"></a>
+  <a href="https://github.com/afnath-ahamed/monsoon-tea-stall/releases/latest"><img src="https://img.shields.io/github/v/release/afnath-ahamed/monsoon-tea-stall?label=Release&amp;color=7a3529" alt="Latest release"></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Run_from_source-7a3529" alt="Run from source"></a>
   <a href="#development"><img src="https://img.shields.io/badge/Project_guide-695783" alt="Project guide"></a>
   <a href="https://github.com/afnath-ahamed/monsoon-tea-stall/actions/workflows/tests.yml"><img src="https://github.com/afnath-ahamed/monsoon-tea-stall/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests on main"></a>
 </p>
@@ -20,6 +21,10 @@
   <a href="https://docs.python.org/3.12/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 documentation"></a>
   <a href="https://pypi.org/project/pygame/2.6.1/"><img src="https://img.shields.io/badge/Pygame-2.6.1-2d6a4f" alt="Pygame 2.6.1 on PyPI"></a>
 </p>
+
+## Download
+
+Download the Windows 64-bit ZIP from [GitHub Releases](https://github.com/afnath-ahamed/monsoon-tea-stall/releases/latest), extract it, and open **Lantern Leaf Cafe.exe**. Python is included in the executable. Saves and preferences live in the player profile and persist across updates.
 
 ## Play
 
@@ -102,6 +107,7 @@ The profile contains `cafe-save.json` for progress and `preferences.json` for se
 | [`game/platform/`](game/platform/) | Windows resize integration. |
 | [`assets/`](assets/) | Backgrounds, sprites, fonts, and audio. |
 | [`tests/`](tests/) | Automated regression tests. |
+| [`scripts/build_windows.py`](scripts/build_windows.py) | Builds the versioned Windows executable and release ZIP. |
 
 Edit [`settings.toml`](settings.toml) to customize shipped window defaults and backgrounds. Edit [`theme.toml`](theme.toml) for menu colors, typography, and layout. Background and custom font paths are relative to the TOML file that defines them.
 
@@ -110,6 +116,17 @@ Run the tests from the repository root with the environment active. The [GitHub 
 ```sh
 python -m unittest discover -s tests -v
 ```
+
+### Build the Windows release
+
+On 64-bit Windows with Python 3.12 and the virtual environment active, run:
+
+```powershell
+python -m pip install -r requirements-build.txt
+python scripts/build_windows.py
+```
+
+The build creates the executable, a versioned Windows ZIP with credits and license notices, and a SHA-256 checksum in `dist/`. To rebuild with your own Pygame build, install that library into the same virtual environment before running the build script.
 
 ## Font credits
 
