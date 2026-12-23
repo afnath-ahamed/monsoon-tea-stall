@@ -5,7 +5,7 @@ from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pygame
 
@@ -32,6 +32,38 @@ class CafeProgressTests(unittest.TestCase):
         app = Application(load_settings(), load_theme(), self.prefs, self.hook)
         app.draw_frame(pygame.display.get_surface().get_size())
         return app
+
+    def test_startup_presents_title_before_showing_window(self):
+        for fullscreen in (False, True):
+            with self.subTest(fullscreen=fullscreen), ExitStack() as hook:
+                settings = replace(load_settings(), fullscreen=fullscreen)
+                app = Application(settings, load_theme(), self.prefs, hook)
+                window = app.window
+                app.window = Mock(wraps=window)
+                flip = pygame.display.flip
+                presented = []
+
+                def record_flip():
+                    presented.append(pygame.display.get_surface().get_at((0, 0)))
+                    flip()
+
+                def show():
+                    self.assertEqual(len(presented), 1)
+                    self.assertNotEqual(presented[0], pygame.Color("black"))
+                    self.assertIs(app.menu.screen, Screen.TITLE)
+                    window.show()
+
+                app.window.show.side_effect = show
+                with (
+                    patch.object(pygame.display, "flip", side_effect=record_flip),
+                    patch.object(pygame.event, "get", return_value=[pygame.event.Event(pygame.QUIT)]),
+                ):
+                    app.run()
+                self.assertEqual(len(presented), 2)
+                app.window.show.assert_called_once()
+                self.assertEqual(pygame.display.is_fullscreen(), fullscreen)
+                pygame.display.quit()
+                pygame.display.init()
 
     def test_malformed_settings_report_a_launch_error(self):
         path = self.prefs.with_name("settings.toml")
