@@ -26,6 +26,8 @@
 
 Download the Windows 64-bit ZIP from [GitHub Releases](https://github.com/afnath-ahamed/monsoon-tea-stall/releases/latest), extract it, and open **Lantern Leaf Cafe.exe**. Python is included in the executable. Saves and preferences live in the player profile and persist across updates.
 
+See the [code signing policy](docs/code-signing.md) and [privacy policy](PRIVACY.md). The current Windows release is unsigned.
+
 ## Play
 
 1. Select **New Game** to start with ¥80. Sales earn ¥10 every two seconds at the start.
@@ -127,6 +129,12 @@ python scripts/build_windows.py
 ```
 
 The build creates the executable, a versioned Windows ZIP with credits and license notices, and a SHA-256 checksum in `dist/`. To rebuild with your own Pygame build, install that library into the same virtual environment before running the build script.
+
+The [Windows release workflow](.github/workflows/windows-release.yml) also builds and verifies unsigned Windows artifacts on GitHub-hosted runners. Run it from the Actions tab or push a version tag matching the game's version. Publishing a release remains a separate maintainer action.
+
+## License
+
+The original source code and associated documentation are available under the [MIT license](LICENSE). Artwork, audio, fonts and third-party materials follow their [separate rights and licenses](ASSET-LICENSES.md).
 
 ## Font credits
 
