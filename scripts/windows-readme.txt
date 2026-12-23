@@ -12,10 +12,19 @@ Game Sound in Audio settings switches all game audio on or off.
 YOUR SAVE
 Progress and settings are stored in %APPDATA%\lantern-leaf-cafe.
 Keep this folder when updating the game to retain your progress.
+To uninstall, close the game and delete the extracted folder. To remove
+progress and preferences permanently, also delete the player profile folder.
 
 PROJECT AND SUPPORT
 https://github.com/afnath-ahamed/monsoon-tea-stall
 https://github.com/afnath-ahamed/monsoon-tea-stall/issues
+Privacy policy: https://github.com/afnath-ahamed/monsoon-tea-stall/blob/main/PRIVACY.md
+Code signing policy: https://github.com/afnath-ahamed/monsoon-tea-stall/blob/main/docs/code-signing.md
+
+PROJECT LICENSE
+Original source code and associated documentation use the MIT license.
+Artwork, audio, fonts and third-party materials have separate rights.
+See licenses/Project-MIT.txt and licenses/Asset-rights.md for details.
 
 THIRD-PARTY CREDITS
 Fredoka Bold - SIL Open Font License, provided in licenses/Fredoka-OFL.txt.

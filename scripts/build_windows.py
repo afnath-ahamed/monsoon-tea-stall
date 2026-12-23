@@ -51,6 +51,8 @@ def main():
     pygame = distribution("pygame")
     pyinstaller = distribution("pyinstaller")
     notices = {
+        "Project-MIT.txt": ROOT / "LICENSE",
+        "Asset-rights.md": ROOT / "ASSET-LICENSES.md",
         "Fredoka-OFL.txt": ROOT / "assets" / "fonts" / "Fredoka-OFL.txt",
         "Python-LICENSE.txt": Path(sys.base_prefix) / "LICENSE.txt",
         "Pygame-LGPL.txt": pygame.locate_file("pygame/docs/generated/LGPL.txt"),
