@@ -328,6 +328,7 @@ class SettingsTests(unittest.TestCase):
                     application = app.Application(load_settings(), load_theme(), path, hook)
                     window = application.window
                     initial_size = window.size
+                    window.show()
                     self.assertTrue(any(getattr(event, "window", None) is window for event in pygame.event.get()))
                     application.set_display(initial_size, True)
                     self.assertTrue(pygame.display.is_fullscreen())
@@ -336,7 +337,7 @@ class SettingsTests(unittest.TestCase):
                     self.assertFalse(pygame.display.is_fullscreen())
                     self.assertEqual(pygame.display.get_surface().get_size(), (800, 450))
                     self.assertTrue(any(getattr(event, "window", None) is window for event in pygame.event.get()))
-                    initialize.assert_called_once_with(initial_size, pygame.RESIZABLE)
+                    initialize.assert_called_once_with(initial_size, pygame.RESIZABLE | pygame.HIDDEN)
             finally:
                 pygame.quit()
 

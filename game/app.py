@@ -94,13 +94,13 @@ class Application:
         self.paused_duration = 0
         self.game_pointer = None
         self.window = None
+        pygame.display.set_caption(settings.title)
         try:
             self.update_window_mode(self.windowed_size, self.preferences.fullscreen)
         except pygame.error:
             self.preferences = replace(self.preferences, fullscreen=False, window_size=default_size)
             self.windowed_size = default_size
             self.update_window_mode(default_size, False)
-        pygame.display.set_caption(settings.title)
         install_cursor()
         font_path = resolve_font(theme.typography.font_file)
         font_fallback = theme.typography.font_file is not None and font_path is None
@@ -158,7 +158,9 @@ class Application:
 
     def update_window_mode(self, size, fullscreen):
         if self.window is None:
-            pygame.display.set_mode(size, pygame.RESIZABLE)
+            # Prepare the display without exposing an empty window during asset loading.
+            initial_size = self.desktop if fullscreen else size
+            pygame.display.set_mode(initial_size, pygame.RESIZABLE | pygame.HIDDEN)
             # Pygame 2.6.1's SDL event handling borrows this Python reference.
             self.window = Window.from_display_module()
         if fullscreen:
@@ -463,7 +465,18 @@ class Application:
 
     def run(self):
         clock = pygame.time.Clock()
-        redraw = True
+        screen = pygame.display.get_surface()
+        frame = self.draw_frame(screen.get_size())
+        screen.blit(frame, (0, 0))
+        pygame.display.flip()
+        self.window.show()
+        # Showing a fullscreen window can recreate its display surface.
+        screen = pygame.display.get_surface()
+        if screen.get_size() != frame.get_size():
+            frame = self.draw_frame(screen.get_size())
+        screen.blit(frame, (0, 0))
+        pygame.display.flip()
+        redraw = False
         last_seconds = None
         while True:
             now = pygame.time.get_ticks()
